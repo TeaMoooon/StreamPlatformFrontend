@@ -310,6 +310,7 @@ export const StyledChatInputWrap = styled(Box, {
   borderRadius: '14px',
   background: 'rgba(255,255,255,0.06)',
   border: '1px solid rgba(255,255,255,0.08)',
+  minHeight: 44,
   transition: 'border-color 0.2s ease, box-shadow 0.2s ease, align-items 0.15s ease',
   '&:focus-within': {
     borderColor: 'rgba(109,93,251,0.45)',

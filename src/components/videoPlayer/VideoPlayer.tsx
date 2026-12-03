@@ -688,8 +688,24 @@ export const VideoPlayer = ({
   }, [isPlaying]);
 
   useEffect(() => {
+    const isTypingTarget = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement
+      ) {
+        return true;
+      }
+      if (target.isContentEditable) return true;
+      // Chat uses a contenteditable textbox; key events may target child nodes (spans/imgs).
+      return Boolean(
+        target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"]')
+      );
+    };
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isTypingTarget(e.target)) return;
 
       // e.code — физическая клавиша (KeyL = L/Д, KeyM = M/Ь и т.д. на EN/RU)
       switch (e.code) {

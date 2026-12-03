@@ -1,0 +1,6 @@
+Emoji artwork in this folder is based on Twemoji by Twitter/X
+(https://github.com/twitter/twemoji), licensed under CC-BY 4.0:
+https://creativecommons.org/licenses/by/4.0/
+
+Platform emote names and wire format (:name:) are Stream Platform assets.
+You may replace SVG files with custom art while keeping the same filenames.

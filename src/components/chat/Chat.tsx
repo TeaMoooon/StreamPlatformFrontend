@@ -7,6 +7,7 @@ import { ChatSystemNotice } from './components/ChatSystemNotice';
 import { CHAT_MAX_MESSAGE_LENGTH, CHAT_SLOW_MODE_COLOR, CHAT_SLOW_MODE_COLOR_RGB, ChatMode } from './chat.constants';
 import { getChatModeLabel } from './chat.utils';
 import { ChatEmojiPicker } from './ChatEmojiPicker';
+import { ChatEmoteInput, ChatEmoteInputHandle } from './ChatEmoteInput';
 import { ChatSlowModeButton } from './ChatSlowModeButton';
 import { Box, IconButton, Typography } from '@mui/material';
 import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
@@ -25,7 +26,6 @@ import {
   StyledChatList,
   StyledChatSendButton,
   StyledChatSendColumn,
-  StyledChatTextField,
   StyledChatCharCounter,
   StyledChatErrorToast,
   StyledChatInputField,
@@ -38,6 +38,7 @@ import { IChatMessage } from '../../types/share';
 import { useDeviceDetect } from '../../hooks/useDeviceDetect';
 import { ChatNoticeBanner } from './ChatNoticeBanner';
 import { isChatNoticePreferredVisible, setChatNoticePreferredVisible } from './chatNotice.utils';
+import { filterEmoteOnlyText, isEmoteOnlyContent } from './chat.emoteUtils';
 
 export const Chat = ({
   setIsOpen,
@@ -90,7 +91,7 @@ export const Chat = ({
   const isStreamer = Boolean(streamerId && profile?.id === streamerId);
 
   const listRef = useRef<HTMLDivElement | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const emoteInputRef = useRef<ChatEmoteInputHandle | null>(null);
   const isNearBottomRef = useRef(true);
   const [text, setText] = useState('');
   const [showNewMessagesPill, setShowNewMessagesPill] = useState(false);
@@ -110,28 +111,6 @@ export const Chat = ({
       return next;
     });
   }, [streamerId]);
-
-  const updateInputExpanded = useCallback(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-
-    const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 22;
-    const paddingY = parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom);
-    setIsInputExpanded(el.scrollHeight > lineHeight + paddingY + 2);
-  }, []);
-
-  useEffect(() => {
-    updateInputExpanded();
-  }, [text, updateInputExpanded]);
-
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-
-    const observer = new ResizeObserver(updateInputExpanded);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [updateInputExpanded]);
 
   const scrollToBottom = useCallback((smooth = false) => {
     const el = listRef.current;
@@ -197,10 +176,8 @@ export const Chat = ({
     if (!emoteOnlyLocked) return;
     setReplyTo(null);
     setText((prev) => {
-      const remaining = prev
-        .replace(/\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*/gu, '')
-        .replace(/\s+/g, '');
-      return remaining.length === 0 ? prev : '';
+      if (!prev.trim() || isEmoteOnlyContent(prev)) return prev;
+      return filterEmoteOnlyText(prev);
     });
   }, [emoteOnlyLocked, chatMode]);
 
@@ -222,19 +199,13 @@ export const Chat = ({
         const withoutMention = prev.replace(/^@\S+\s*/, '');
         return withoutMention ? `${mention}${withoutMention}` : mention;
       });
-      window.requestAnimationFrame(() => textareaRef.current?.focus());
+      window.requestAnimationFrame(() => emoteInputRef.current?.focus());
     },
     [emoteOnlyLocked]
   );
 
   const handleTextChange = (value: string) => {
     if (value.length > CHAT_MAX_MESSAGE_LENGTH) return;
-    if (emoteOnlyLocked) {
-      const remaining = value
-        .replace(/\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*/gu, '')
-        .replace(/\s+/g, '');
-      if (remaining.length > 0) return;
-    }
     setText(value);
     if (chatError && clearChatError) clearChatError();
   };
@@ -451,32 +422,18 @@ export const Chat = ({
           </StyledChatReplyBar>
         )}
         <StyledChatInputWrap expanded={isInputExpanded}>
-          <ChatEmojiPicker disabled={inputDisabled} onSelect={(emoji) => handleTextChange(text + emoji)} />
+          <ChatEmojiPicker disabled={inputDisabled} onSelect={(emote) => emoteInputRef.current?.insertEmote(emote)} />
           <StyledChatInputField>
-            <StyledChatTextField
-              inputRef={textareaRef}
-              placeholder={inputPlaceholder}
-              autoComplete="off"
-              disabled={inputDisabled}
+            <ChatEmoteInput
+              ref={emoteInputRef}
               value={text}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleTextChange(e.target.value)}
-              onPaste={(e: React.ClipboardEvent) => {
-                if (emoteOnlyLocked) e.preventDefault();
-              }}
-              onKeyDown={(e: React.KeyboardEvent) => {
-                if (emoteOnlyLocked && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                  e.preventDefault();
-                  return;
-                }
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSend();
-                }
-              }}
-              multiline
-              minRows={1}
-              maxRows={3}
-              inputProps={{ readOnly: emoteOnlyLocked, maxLength: CHAT_MAX_MESSAGE_LENGTH }}
+              onChange={handleTextChange}
+              onSubmit={handleSend}
+              disabled={inputDisabled}
+              emoteOnly={emoteOnlyLocked}
+              placeholder={inputPlaceholder}
+              maxLength={CHAT_MAX_MESSAGE_LENGTH}
+              onExpandedChange={setIsInputExpanded}
             />
           </StyledChatInputField>
           <StyledChatSendColumn>
