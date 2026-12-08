@@ -1,4 +1,4 @@
-import { authHeaders } from './httpClient';
+import { apiFetch, authHeaders } from './httpClient';
 import { handleApiRequest } from '../utils/handleApiRequest';
 
 export type TicketCategory = 'account' | 'stream' | 'payments' | 'abuse' | 'other';
@@ -10,6 +10,14 @@ export type SupportTicketMessage = {
   authorNickname?: string | null;
   isStaff: boolean;
   body: string;
+  createdAt: string;
+};
+
+export type SupportTicketAttachment = {
+  id: number;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
   createdAt: string;
 };
 
@@ -27,6 +35,7 @@ export type SupportTicket = {
   updatedAt: string;
   resolvedAt?: string | null;
   messages: SupportTicketMessage[];
+  attachments: SupportTicketAttachment[];
 };
 
 export const TICKET_CATEGORY_OPTIONS: { value: TicketCategory; label: string }[] = [
@@ -58,6 +67,7 @@ const normalizeMessage = (raw: Record<string, unknown>): SupportTicketMessage =>
 
 const normalizeTicket = (raw: Record<string, unknown>): SupportTicket => {
   const messagesRaw = (raw.messages ?? raw.Messages ?? []) as Record<string, unknown>[];
+  const attachmentsRaw = (raw.attachments ?? raw.Attachments ?? []) as Record<string, unknown>[];
   return {
     id: Number(raw.id ?? raw.Id ?? 0),
     userId: Number(raw.userId ?? raw.UserId ?? 0),
@@ -72,7 +82,37 @@ const normalizeTicket = (raw: Record<string, unknown>): SupportTicket => {
     updatedAt: String(raw.updatedAt ?? raw.UpdatedAt ?? ''),
     resolvedAt: (raw.resolvedAt ?? raw.ResolvedAt ?? null) as string | null,
     messages: Array.isArray(messagesRaw) ? messagesRaw.map(normalizeMessage) : [],
+    attachments: (Array.isArray(attachmentsRaw) ? attachmentsRaw : []).map((file) => ({
+      id: Number(file.id ?? file.Id ?? 0),
+      fileName: String(file.fileName ?? file.FileName ?? 'файл'),
+      contentType: String(file.contentType ?? file.ContentType ?? ''),
+      sizeBytes: Number(file.sizeBytes ?? file.SizeBytes ?? 0),
+      createdAt: String(file.createdAt ?? file.CreatedAt ?? ''),
+    })),
   };
+};
+
+export const uploadTicketAttachments = async (ticketId: number, files: File[]) => {
+  const body = new FormData();
+  files.forEach((file) => body.append('files', file));
+  const response = await apiFetch(`${apiLocal()}/api/support/tickets/${ticketId}/attachments`, {
+    method: 'POST',
+    body,
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+    return { success: false as const, message: payload?.message || 'Файл не прикрепился' };
+  }
+  return { success: true as const };
+};
+
+export const openTicketAttachment = async (scope: 'mine' | 'staff', ticketId: number, attachmentId: number) => {
+  const root = scope === 'staff' ? '/api/staff/tickets' : '/api/support/tickets';
+  const response = await apiFetch(`${apiLocal()}${root}/${ticketId}/attachments/${attachmentId}`);
+  if (!response.ok) throw new Error('Файл не открылся');
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank', 'noopener');
 };
 
 export const fetchMyTickets = async () => {

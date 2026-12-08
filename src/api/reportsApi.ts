@@ -56,6 +56,10 @@ export type PlatformReport = {
   streamerId?: number | null;
   streamerNickname?: string | null;
   streamId?: number | null;
+  streamTitleAtReport?: string | null;
+  complaintOffsetSeconds?: number | null;
+  streamStartedAt?: string | null;
+  streamEndedAt?: string | null;
   reason: ReportReason | string;
   details?: string | null;
   status: ReportStatus | string;
@@ -114,6 +118,10 @@ const normalizeReport = (raw: Record<string, unknown>): PlatformReport => {
     streamerId: (raw.streamerId ?? raw.StreamerId ?? null) as number | null,
     streamerNickname: (raw.streamerNickname ?? raw.StreamerNickname ?? null) as string | null,
     streamId: (raw.streamId ?? raw.StreamId ?? null) as number | null,
+    streamTitleAtReport: (raw.streamTitleAtReport ?? raw.StreamTitleAtReport ?? null) as string | null,
+    complaintOffsetSeconds: (raw.complaintOffsetSeconds ?? raw.ComplaintOffsetSeconds ?? null) as number | null,
+    streamStartedAt: (raw.streamStartedAt ?? raw.StreamStartedAt ?? null) as string | null,
+    streamEndedAt: (raw.streamEndedAt ?? raw.StreamEndedAt ?? null) as string | null,
     reason: String(raw.reason ?? raw.Reason ?? ''),
     details: (raw.details ?? raw.Details ?? null) as string | null,
     status: String(raw.status ?? raw.Status ?? ''),

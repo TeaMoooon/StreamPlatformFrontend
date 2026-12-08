@@ -25,7 +25,7 @@ export const getSettingsNavItems = (): SettingsNavItem[] => [
   {
     value: 'support',
     title: 'Поддержка',
-    description: 'Вопросы и обжалования',
+    description: 'Наказания и апелляции',
     path: '/settings/support',
   },
 ];

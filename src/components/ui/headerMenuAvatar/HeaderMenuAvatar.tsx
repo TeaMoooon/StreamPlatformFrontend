@@ -19,6 +19,7 @@ import { ModalComponent } from '../../modal/ModalComponent';
 import { Avatar, IconButton, MenuItem } from '@mui/material';
 import PersonIcon from '@mui/icons-material/Person';
 import SettingsIcon from '@mui/icons-material/Settings';
+import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
 import { fetchStaffMe } from '../../../api/reportsApi';
 import { DEFAULT_AVATAR } from '../../../constants/defaultAvatars';
 import { resolveMediaUrl } from '../../../utils/resolveMediaUrl';
@@ -86,6 +87,12 @@ export const HeaderMenuAvatar = () => {
       href: '/settings',
       icon: SettingsIcon,
       value: 'Настройки',
+    },
+    {
+      authOnly: true,
+      href: '/support',
+      icon: SupportAgentOutlinedIcon,
+      value: 'Поддержка',
     },
   ];
   const menuItemSx = {
@@ -192,6 +199,10 @@ export const HeaderMenuAvatar = () => {
             <MenuItem sx={menuItemSx} onClick={() => handleOpenAuth(1)}>
               <PersonAddAlt1Icon />
               Зарегистрироваться
+            </MenuItem>
+            <MenuItem sx={menuItemSx} component={Link} to="/support" onClick={handleClose}>
+              <SupportAgentOutlinedIcon />
+              Поддержка
             </MenuItem>
           </>
         )}

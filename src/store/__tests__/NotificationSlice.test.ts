@@ -82,7 +82,7 @@ describe('NotificationSlice robustness', () => {
 
   test('buildNotificationLink deep-links support ticket reply to concrete ticket/message', () => {
     expect(buildNotificationLink('SupportTicketReply', { TicketId: 42, MessageId: 99 })).toBe(
-      '/settings/support?ticket=42&message=99'
+      '/support?ticket=42&message=99'
     );
   });
 
@@ -105,7 +105,7 @@ describe('NotificationSlice robustness', () => {
       id: 1,
     } as any);
 
-    expect(result?.link).toBe('/settings/support?ticket=12&message=34');
+    expect(result?.link).toBe('/support?ticket=12&message=34');
     expect(result?.message).toBe('Ответ staff');
   });
 });

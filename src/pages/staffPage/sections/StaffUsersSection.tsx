@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Button, Chip, CircularProgress, MenuItem, TextField, Typography } from '@mui/material';
 import {
   SANCTION_DURATION_OPTIONS,
@@ -14,24 +14,15 @@ import {
   setStaffUserRole,
 } from '../../../api/staffApi';
 import { sanctionTypeLabel } from '../../../api/appealsApi';
-import { StyledDashboardSectionHint, StyledDashboardSectionTitle } from '../../dashboardPage/StyledDashboardPage';
-
-const panelSx = {
-  p: 2,
-  borderRadius: 2,
-  bgcolor: 'rgba(255,255,255,0.03)',
-  border: '1px solid rgba(255,255,255,0.08)',
-};
-
-const fieldSx = {
-  '& .MuiOutlinedInput-root': {
-    color: '#fff',
-    bgcolor: 'rgba(255,255,255,0.04)',
-    '& fieldset': { borderColor: 'rgba(255,255,255,0.12)' },
-  },
-  '& .MuiInputLabel-root': { color: 'rgba(255,255,255,0.55)' },
-  '& .MuiSelect-icon': { color: 'rgba(255,255,255,0.6)' },
-};
+import { canIssueSevereSanction, staffRoleLabel } from '../staff.constants';
+import {
+  StaffSplit,
+  staffDangerButtonSx,
+  staffFieldSx,
+  staffPrimaryButtonSx,
+  staffRowSx,
+  useStaffChrome,
+} from '../staffChrome';
 
 type Props = {
   canManageStaffRoles: boolean;
@@ -40,9 +31,11 @@ type Props = {
 };
 
 export const StaffUsersSection = ({ canManageStaffRoles, canModeratePlatform, actorRole }: Props) => {
-  const [query, setQuery] = useState('');
+  const { query, mode } = useStaffChrome();
   const [users, setUsers] = useState<StaffUserSearch[]>([]);
   const [selected, setSelected] = useState<StaffUserDetail | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [punishOpen, setPunishOpen] = useState(false);
   const [roleDraft, setRoleDraft] = useState('User');
   const [sanctionType, setSanctionType] = useState('chat_mute');
   const [sanctionDuration, setSanctionDuration] = useState<number | null>(60);
@@ -55,37 +48,44 @@ export const StaffUsersSection = ({ canManageStaffRoles, canModeratePlatform, ac
   const [notice, setNotice] = useState<string | null>(null);
 
   const normalizedActorRole = normalizeStaffRole(actorRole);
-  // Owner may grant any role; Admin may only grant User / Support* / Safety*.
   const roleOptions =
     normalizedActorRole === 'Owner'
       ? STAFF_ROLE_OPTIONS
       : STAFF_ROLE_OPTIONS.filter((r) => r.value !== 'Owner' && r.value !== 'Admin');
 
-  const onSearch = async (e?: FormEvent) => {
-    e?.preventDefault();
+  useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
-      setError('Введите минимум 2 символа');
-      return;
-    }
-    setIsSearching(true);
-    setError(null);
-    setNotice(null);
-    const result = await searchStaffUsers(q);
-    setIsSearching(false);
-    if (!result.success) {
-      setError(result.message || 'Ошибка поиска');
       setUsers([]);
+      setError(null);
       return;
     }
-    setUsers(result.users);
-    if (result.users.length === 0) setSelected(null);
-  };
+    let cancelled = false;
+    (async () => {
+      setIsSearching(true);
+      setError(null);
+      const result = await searchStaffUsers(q);
+      if (cancelled) return;
+      setIsSearching(false);
+      if (!result.success) {
+        setError(result.message || 'Ошибка поиска');
+        setUsers([]);
+        return;
+      }
+      setUsers(result.users);
+      if (result.users.length === 0) setSelected(null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [query]);
 
   const openUser = async (id: number) => {
     setIsLoadingUser(true);
     setError(null);
     setNotice(null);
+    setPunishOpen(false);
+    if (mode !== 'wide' && mode !== 'medium') setDetailOpen(true);
     const result = await fetchStaffUser(id);
     setIsLoadingUser(false);
     if (!result.success) {
@@ -111,7 +111,7 @@ export const StaffUsersSection = ({ canManageStaffRoles, canModeratePlatform, ac
     setSelected(result.user);
     setRoleDraft(normalizeStaffRole(result.user.role));
     setUsers((prev) => prev.map((u) => (u.id === result.user.id ? { ...u, role: result.user.role } : u)));
-    setNotice('Роль обновлена. Пользователю нужно войти заново, чтобы права применились.');
+    setNotice('Роль обновлена');
   };
 
   const issueSanction = async () => {
@@ -131,8 +131,9 @@ export const StaffUsersSection = ({ canManageStaffRoles, canModeratePlatform, ac
       return;
     }
     setSanctionReason('');
-    setNotice('Санкция выдана');
+    setPunishOpen(false);
     await openUser(selected.id);
+    setNotice('Санкция выдана');
   };
 
   const revokeSanction = async (id: number) => {
@@ -145,242 +146,230 @@ export const StaffUsersSection = ({ canManageStaffRoles, canModeratePlatform, ac
       setError(result.message || 'Не удалось снять санкцию');
       return;
     }
-    setNotice('Санкция снята');
     if (selected) await openUser(selected.id);
+    setNotice('Санкция снята');
   };
 
+  const severe = canIssueSevereSanction(actorRole);
+  const typeOptions = severe
+    ? SANCTION_TYPE_OPTIONS
+    : SANCTION_TYPE_OPTIONS.filter((option) => option.value !== 'full_ban');
+  const durationOptions = severe
+    ? SANCTION_DURATION_OPTIONS
+    : SANCTION_DURATION_OPTIONS.filter((option) => option.value !== null);
+  const sanctionLabel = typeOptions.find((option) => option.value === sanctionType)?.label || sanctionType;
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Box>
-        <StyledDashboardSectionTitle>Мут и бан</StyledDashboardSectionTitle>
-        {!canModeratePlatform && (
-          <StyledDashboardSectionHint>Выдавать наказания могут только модераторы и админы.</StyledDashboardSectionHint>
-        )}
-      </Box>
-
-      <Box component="form" onSubmit={onSearch} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-        <TextField
-          size="small"
-          label="Ник, email или id"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          sx={{ ...fieldSx, minWidth: 240, flex: 1 }}
-        />
-        <Button
-          type="submit"
-          disabled={isSearching}
-          variant="contained"
-          sx={{ textTransform: 'none', bgcolor: '#6d5dfb', '&:hover': { bgcolor: '#8e7bff' } }}
-        >
-          {isSearching ? '...' : 'Найти'}
-        </Button>
-      </Box>
-
-      {error && <Typography sx={{ color: '#ff8a8a', fontSize: 14 }}>{error}</Typography>}
-      {notice && <Typography sx={{ color: '#6fff79', fontSize: 14 }}>{notice}</Typography>}
-
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '280px 1fr' }, gap: 2 }}>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          {users.length === 0 ? (
-            <Box sx={panelSx}>
-              <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontSize: 14 }}>
-                Пока никого не искали. Введите ник и нажмите «Найти».
-              </Typography>
-            </Box>
-          ) : (
-            users.map((user) => (
+    <StaffSplit
+      detailOpen={detailOpen}
+      onBack={() => setDetailOpen(false)}
+      toolbar={
+        <Box>
+          <Typography sx={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.03em' }}>Люди</Typography>
+          <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', mt: 0.25 }}>
+            {isSearching ? 'Ищем…' : 'Поиск сверху: ник, почта или id, от 2 символов.'}
+          </Typography>
+        </Box>
+      }
+      list={
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+          {error && !selected && <Typography sx={{ color: '#ff8a8a', fontSize: 14, px: 1 }}>{error}</Typography>}
+          {users.length === 0 && (
+            <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontSize: 14, px: 1, py: 2 }}>
+              {query.trim().length < 2 ? 'Введите запрос сверху' : 'Никого не нашли'}
+            </Typography>
+          )}
+          {users.map((user) => (
+            <Box
+              key={user.id}
+              component="button"
+              onClick={() => void openUser(user.id)}
+              sx={staffRowSx(selected?.id === user.id)}
+            >
               <Box
-                key={user.id}
-                onClick={() => void openUser(user.id)}
-                sx={{
-                  ...panelSx,
-                  cursor: 'pointer',
-                  borderColor: selected?.id === user.id ? 'rgba(142,123,255,0.45)' : 'rgba(255,255,255,0.08)',
-                }}
-              >
-                <Typography sx={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>{user.nickname}</Typography>
-                <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', mt: 0.5 }}>
-                  #{user.id} · {user.role}
-                  {user.activeSanctionCount > 0 ? ` · уже наказан: ${user.activeSanctionCount}` : ''}
+                sx={{ width: 3, borderRadius: 99, bgcolor: user.activeSanctionCount > 0 ? '#ffb74d' : 'transparent' }}
+              />
+              <Box sx={{ minWidth: 0 }}>
+                <Typography
+                  sx={{
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {user.nickname}
+                </Typography>
+                <Typography sx={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', mt: 0.25 }}>
+                  {staffRoleLabel(user.role)}
+                  {user.activeSanctionCount > 0 ? ` · наказаний ${user.activeSanctionCount}` : ''}
                 </Typography>
               </Box>
-            ))
-          )}
+              <Typography sx={{ fontSize: 11, color: 'rgba(255,255,255,0.38)' }}>#{user.id}</Typography>
+            </Box>
+          ))}
         </Box>
-
-        {isLoadingUser ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+      }
+      detail={
+        isLoadingUser ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
             <CircularProgress size={28} sx={{ color: '#8e7bff' }} />
           </Box>
         ) : selected ? (
-          <Box sx={{ ...panelSx, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <Typography sx={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>{selected.nickname}</Typography>
-            <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.55)' }}>
-              id {selected.id} · {selected.email || '—'} · с {new Date(selected.createdAt).toLocaleDateString()}
-            </Typography>
-            <Chip
-              size="small"
-              label={`Роль на сайте: ${selected.role}`}
-              sx={{ alignSelf: 'flex-start', bgcolor: 'rgba(142,123,255,0.2)', color: '#fff' }}
-            />
-
-            {canManageStaffRoles && (
-              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                <TextField
-                  select
-                  size="small"
-                  label="Сменить роль сотрудника"
-                  value={roleDraft}
-                  onChange={(e) => setRoleDraft(e.target.value)}
-                  sx={{ ...fieldSx, minWidth: 200 }}
-                >
-                  {roleOptions.map((opt) => (
-                    <MenuItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                <Button
-                  size="small"
-                  disabled={isSaving || roleDraft === selected.role}
-                  onClick={() => void saveRole()}
-                  variant="contained"
-                  sx={{ textTransform: 'none', bgcolor: '#6d5dfb', '&:hover': { bgcolor: '#8e7bff' } }}
-                >
-                  {isSaving ? '...' : 'Сохранить роль'}
-                </Button>
-              </Box>
-            )}
-
-            {canModeratePlatform && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 1.25,
-                  mt: 0.5,
-                  p: 1.5,
-                  borderRadius: 2,
-                  border: '1px solid rgba(229,57,53,0.45)',
-                  bgcolor: 'rgba(198,40,40,0.12)',
-                }}
-              >
-                <Typography sx={{ fontSize: 15, fontWeight: 700, color: '#ff8a80' }}>Выдать мут или бан</Typography>
-                <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>
-                  Здесь выдаются наказания всей платформы (не только чат одного стрима).
-                </Typography>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
+            <Box sx={{ p: 2, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+              <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.38)' }}>#{selected.id}</Typography>
+              <Typography sx={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.03em', mt: 0.5 }}>
+                {selected.nickname}
+              </Typography>
+              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', mt: 0.5 }}>
+                {selected.email || 'почта скрыта'} · с {new Date(selected.createdAt).toLocaleDateString()}
+              </Typography>
+              <Chip
+                size="small"
+                label={staffRoleLabel(selected.role)}
+                sx={{ mt: 1, height: 22, bgcolor: 'rgba(142,123,255,0.18)', color: '#fff' }}
+              />
+            </Box>
+            <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.25, flex: 1 }}>
+              {error && <Typography sx={{ color: '#ff8a8a', fontSize: 14 }}>{error}</Typography>}
+              {notice && <Typography sx={{ color: '#6fff79', fontSize: 14 }}>{notice}</Typography>}
+              {canManageStaffRoles && (
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                   <TextField
                     select
                     size="small"
-                    label="Что сделать"
-                    value={sanctionType}
-                    onChange={(e) => setSanctionType(e.target.value)}
-                    sx={{ ...fieldSx, minWidth: 220 }}
+                    label="Роль"
+                    value={roleDraft}
+                    onChange={(event) => setRoleDraft(event.target.value)}
+                    sx={{ ...staffFieldSx, minWidth: 180, flex: 1 }}
                   >
-                    {SANCTION_TYPE_OPTIONS.map((opt) => (
+                    {roleOptions.map((opt) => (
                       <MenuItem key={opt.value} value={opt.value}>
-                        {opt.label} — {opt.hint}
+                        {opt.label}
                       </MenuItem>
                     ))}
                   </TextField>
-                  {sanctionType !== 'warning' && (
-                    <TextField
-                      select
-                      size="small"
-                      label="На сколько"
-                      value={sanctionDuration === null ? 'perm' : String(sanctionDuration)}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        setSanctionDuration(v === 'perm' ? null : Number(v));
-                      }}
-                      sx={{ ...fieldSx, minWidth: 140 }}
-                    >
-                      {SANCTION_DURATION_OPTIONS.map((opt) => (
-                        <MenuItem key={String(opt.value)} value={opt.value === null ? 'perm' : String(opt.value)}>
-                          {opt.label}
-                        </MenuItem>
-                      ))}
-                    </TextField>
-                  )}
-                </Box>
-                <TextField
-                  size="small"
-                  label="Почему (увидит пользователь)"
-                  value={sanctionReason}
-                  onChange={(e) => setSanctionReason(e.target.value.slice(0, 500))}
-                  sx={fieldSx}
-                  fullWidth
-                />
-                <Button
-                  size="medium"
-                  disabled={isSanctionBusy || sanctionReason.trim().length < 3}
-                  onClick={() => void issueSanction()}
-                  variant="contained"
-                  sx={{
-                    textTransform: 'none',
-                    alignSelf: 'flex-start',
-                    fontWeight: 700,
-                    bgcolor: '#c62828',
-                    '&:hover': { bgcolor: '#e53935' },
-                  }}
-                >
-                  {isSanctionBusy
-                    ? 'Выдаём...'
-                    : `Выдать: ${SANCTION_TYPE_OPTIONS.find((o) => o.value === sanctionType)?.label || sanctionType}`}
-                </Button>
-              </Box>
-            )}
-
-            <Box>
-              <Typography sx={{ fontSize: 13, fontWeight: 700, color: '#fff', mb: 1 }}>
-                Уже действующие наказания
-              </Typography>
-              {selected.activeSanctions.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.45)' }}>Пока нет</Typography>
-              ) : (
-                selected.activeSanctions.map((s) => (
-                  <Box
-                    key={s.id}
-                    sx={{
-                      mb: 1,
-                      p: 1.25,
-                      borderRadius: 1,
-                      bgcolor: 'rgba(0,0,0,0.25)',
-                      border: '1px solid rgba(255,255,255,0.06)',
-                    }}
+                  <Button
+                    size="small"
+                    disabled={isSaving || roleDraft === normalizeStaffRole(selected.role)}
+                    onClick={() => void saveRole()}
+                    variant="contained"
+                    sx={staffPrimaryButtonSx}
                   >
-                    <Typography sx={{ fontSize: 13, color: '#ffb74d' }}>
-                      {sanctionTypeLabel(s.type)} · #{s.id}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.65)' }}>{s.reason}</Typography>
-                    <Typography sx={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>
-                      с {new Date(s.createdAt).toLocaleString()}
-                      {s.expiresAt ? ` · до ${new Date(s.expiresAt).toLocaleString()}` : ' · бессрочно'}
+                    {isSaving ? '...' : 'Сохранить'}
+                  </Button>
+                </Box>
+              )}
+              <Typography sx={{ fontSize: 13, fontWeight: 700 }}>Действующие наказания</Typography>
+              {selected.activeSanctions.length === 0 ? (
+                <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.45)' }}>Нет</Typography>
+              ) : (
+                selected.activeSanctions.map((sanction) => (
+                  <Box key={sanction.id} sx={{ pl: 1.25, borderLeft: '2px solid rgba(255,183,77,0.7)' }}>
+                    <Typography sx={{ fontSize: 13 }}>{sanctionTypeLabel(sanction.type)}</Typography>
+                    <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>{sanction.reason}</Typography>
+                    <Typography sx={{ fontSize: 11, color: 'rgba(255,255,255,0.38)' }}>
+                      {sanction.expiresAt ? `до ${new Date(sanction.expiresAt).toLocaleString()}` : 'бессрочно'}
                     </Typography>
                     {canModeratePlatform && (
                       <Button
                         size="small"
                         disabled={isSanctionBusy}
-                        onClick={() => void revokeSanction(s.id)}
-                        sx={{ textTransform: 'none', color: '#6fff79', mt: 0.5, px: 0 }}
+                        onClick={() => void revokeSanction(sanction.id)}
+                        sx={{ textTransform: 'none', color: '#6fff79', px: 0, minWidth: 0 }}
                       >
-                        Снять наказание
+                        Снять
                       </Button>
                     )}
                   </Box>
                 ))
               )}
+              {canModeratePlatform && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 0.5 }}>
+                  {punishOpen && (
+                    <>
+                      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                        <TextField
+                          select
+                          size="small"
+                          label="Наказание"
+                          value={sanctionType}
+                          onChange={(event) => setSanctionType(event.target.value)}
+                          sx={{ ...staffFieldSx, minWidth: 160, flex: 1 }}
+                        >
+                          {typeOptions.map((option) => (
+                            <MenuItem key={option.value} value={option.value}>
+                              {option.label}
+                            </MenuItem>
+                          ))}
+                        </TextField>
+                        {sanctionType !== 'warning' && (
+                          <TextField
+                            select
+                            size="small"
+                            label="На сколько"
+                            value={sanctionDuration === null ? 'perm' : String(sanctionDuration)}
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              setSanctionDuration(value === 'perm' ? null : Number(value));
+                            }}
+                            sx={{ ...staffFieldSx, minWidth: 120 }}
+                          >
+                            {durationOptions.map((option) => (
+                              <MenuItem
+                                key={String(option.value)}
+                                value={option.value === null ? 'perm' : String(option.value)}
+                              >
+                                {option.label}
+                              </MenuItem>
+                            ))}
+                          </TextField>
+                        )}
+                      </Box>
+                      <TextField
+                        size="small"
+                        label="Почему"
+                        value={sanctionReason}
+                        onChange={(event) => setSanctionReason(event.target.value.slice(0, 500))}
+                        sx={staffFieldSx}
+                        fullWidth
+                      />
+                      <Box sx={{ display: 'flex', gap: 1 }}>
+                        <Button
+                          disabled={isSanctionBusy || sanctionReason.trim().length < 3}
+                          onClick={() => void issueSanction()}
+                          variant="contained"
+                          sx={staffDangerButtonSx}
+                        >
+                          {isSanctionBusy ? 'Выдаём…' : `Выдать: ${sanctionLabel}`}
+                        </Button>
+                        <Button
+                          onClick={() => setPunishOpen(false)}
+                          sx={{ textTransform: 'none', color: 'rgba(255,255,255,0.7)' }}
+                        >
+                          Скрыть
+                        </Button>
+                      </Box>
+                    </>
+                  )}
+                  {!punishOpen && (
+                    <Button
+                      onClick={() => setPunishOpen(true)}
+                      sx={{ alignSelf: 'flex-start', textTransform: 'none', color: '#cfc5ff', px: 0 }}
+                    >
+                      Выдать наказание
+                    </Button>
+                  )}
+                </Box>
+              )}
             </Box>
           </Box>
         ) : (
-          <Box sx={panelSx}>
-            <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontSize: 14 }}>
-              Слева выберите человека из результатов поиска
-            </Typography>
-          </Box>
-        )}
-      </Box>
-    </Box>
+          <Typography sx={{ color: 'rgba(255,255,255,0.5)', p: 2 }}>Выберите человека</Typography>
+        )
+      }
+    />
   );
 };

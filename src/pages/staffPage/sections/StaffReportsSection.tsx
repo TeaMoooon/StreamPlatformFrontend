@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Box, Button, Chip, CircularProgress, MenuItem, TextField, Typography } from '@mui/material';
 import { PlatformReport, fetchStaffReports, updateStaffReport } from '../../../api/reportsApi';
 import {
@@ -7,42 +8,33 @@ import {
   STAFF_STALE_HOURS,
   isStaffQueueStale,
 } from '../../../api/staffApi';
-import { StyledDashboardSectionHint, StyledDashboardSectionTitle } from '../../dashboardPage/StyledDashboardPage';
+import {
+  STAFF_ASSIGNEE_FILTERS,
+  StaffAssigneeFilter,
+  canIssueSevereSanction,
+  matchesAssignee,
+  matchesStaffQuery,
+} from '../staff.constants';
+import {
+  StaffSplit,
+  staffDangerButtonSx,
+  staffFieldSx,
+  staffRowSx,
+  staffSegmentSx,
+  useStaffChrome,
+} from '../staffChrome';
+import { StaffPersonBrief } from '../StaffPersonBrief';
 
 const OPEN_STATUSES = ['new', 'in_progress'];
 const DEFAULT_SANCTION_TYPE = 'chat_mute';
 const DEFAULT_SANCTION_DURATION: number | null = 60;
 
-const panelSx = {
-  p: 2,
-  borderRadius: 2,
-  bgcolor: 'rgba(255,255,255,0.03)',
-  border: '1px solid rgba(255,255,255,0.08)',
-};
-
-const fieldSx = {
-  '& .MuiOutlinedInput-root': {
-    color: '#fff',
-    bgcolor: 'rgba(255,255,255,0.04)',
-    '& fieldset': { borderColor: 'rgba(255,255,255,0.12)' },
-  },
-  '& .MuiInputLabel-root': { color: 'rgba(255,255,255,0.55)' },
-  '& .MuiSelect-icon': { color: 'rgba(255,255,255,0.6)' },
-};
-
 const STATUS_FILTERS = [
   { value: 'open', label: 'Открытые' },
-  { value: 'resolved', label: 'Закрыты (наказали)' },
-  { value: 'rejected', label: 'Отклонены (нарушения нет)' },
+  { value: 'resolved', label: 'Закрытые' },
+  { value: 'rejected', label: 'Отклонённые' },
   { value: '', label: 'Все' },
 ];
-
-const statusColor = (status: string) => {
-  if (status === 'new') return '#ffb74d';
-  if (status === 'in_progress') return '#8e7bff';
-  if (status === 'resolved') return '#6fff79';
-  return 'rgba(255,255,255,0.45)';
-};
 
 const statusLabelRu = (status: string) => {
   const map: Record<string, string> = {
@@ -56,38 +48,48 @@ const statusLabelRu = (status: string) => {
 
 const reasonLabel = (reason: string) => {
   const map: Record<string, string> = {
-    child_safety: 'Жестокое обращение с детьми',
+    child_safety: 'Дети',
     terrorism: 'Терроризм',
-    violence: 'Насилие или чрезмерная жестокость',
-    sexual: 'Нагота или сексуальный контент',
-    self_harm: 'Самоповреждение или опасные действия',
-    harassment: 'Травля или притеснение',
-    hate: 'Разжигание ненависти',
-    spam: 'Спам, мошенничество или боты',
-    wrong_category: 'Неверная категория контента',
+    violence: 'Жестокость',
+    sexual: 'Сексуальный контент',
+    self_harm: 'Самоповреждение',
+    harassment: 'Травля',
+    hate: 'Ненависть',
+    spam: 'Спам',
+    wrong_category: 'Категория',
     other: 'Другое',
-    illegal: 'Угрозы или запрещённый контент',
+    illegal: 'Запрещённый контент',
   };
   return map[reason] ?? reason;
 };
 
-const reportsCountLabel = (n: number) => {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${n} жалоба`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} жалобы`;
-  return `${n} жалоб`;
+const targetLabel = (report: PlatformReport) => {
+  if (report.targetType === 'message') return 'сообщение';
+  if (report.targetType === 'stream') return 'стрим';
+  if (report.targetType === 'channel') return 'канал';
+  return 'профиль';
+};
+
+const formatComplaintOffset = (seconds: number) => {
+  const whole = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  if (hours > 0) return `${hours} ч ${minutes} мин от старта`;
+  if (minutes > 0) return `${minutes} мин от старта`;
+  return 'в момент старта';
 };
 
 const sanctionActionLabel = (type: string, minutes: number | null) => {
-  const typeLabel = SANCTION_TYPE_OPTIONS.find((o) => o.value === type)?.label || type;
+  const typeLabel = SANCTION_TYPE_OPTIONS.find((option) => option.value === type)?.label || type;
   if (type === 'warning') return typeLabel;
-  const duration = SANCTION_DURATION_OPTIONS.find((o) => o.value === minutes)?.label;
+  const duration = SANCTION_DURATION_OPTIONS.find((option) => option.value === minutes)?.label;
   return duration ? `${typeLabel} · ${duration}` : typeLabel;
 };
 
 export const StaffReportsSection = () => {
+  const { query, mode, actorUserId, actorRole } = useStaffChrome();
   const [status, setStatus] = useState('open');
+  const [assigneeFilter, setAssigneeFilter] = useState<StaffAssigneeFilter>('all');
   const [reports, setReports] = useState<PlatformReport[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +98,8 @@ export const StaffReportsSection = () => {
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [sanctionTypes, setSanctionTypes] = useState<Record<number, string>>({});
   const [sanctionDurations, setSanctionDurations] = useState<Record<number, number | null>>({});
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -114,6 +118,27 @@ export const StaffReportsSection = () => {
     void load();
   }, [load]);
 
+  const visible = useMemo(
+    () =>
+      reports.filter(
+        (report) =>
+          matchesAssignee(assigneeFilter, report.assigneeUserId, actorUserId) &&
+          matchesStaffQuery(
+            query,
+            `${report.id} ${report.targetNickname || ''} ${report.streamerNickname || ''} ${report.reason} ${report.details || ''} ${report.messageSnapshot || ''}`
+          )
+      ),
+    [reports, query, assigneeFilter, actorUserId]
+  );
+
+  useEffect(() => {
+    if (!visible.some((report) => report.id === selectedId)) {
+      setSelectedId(visible[0]?.id ?? null);
+    }
+  }, [visible, selectedId]);
+
+  const selected = visible.find((report) => report.id === selectedId) || null;
+
   const getSanctionType = (reportId: number) => sanctionTypes[reportId] || DEFAULT_SANCTION_TYPE;
   const getSanctionDuration = (reportId: number) =>
     sanctionDurations[reportId] === undefined ? DEFAULT_SANCTION_DURATION : sanctionDurations[reportId];
@@ -130,6 +155,11 @@ export const StaffReportsSection = () => {
     await load();
   };
 
+  const openReport = (id: number) => {
+    setSelectedId(id);
+    if (mode !== 'wide' && mode !== 'medium') setDetailOpen(true);
+  };
+
   if (isLoading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
@@ -138,213 +168,255 @@ export const StaffReportsSection = () => {
     );
   }
 
+  const severe = canIssueSevereSanction(actorRole);
+  const typeOptions = severe
+    ? SANCTION_TYPE_OPTIONS
+    : SANCTION_TYPE_OPTIONS.filter((option) => option.value !== 'full_ban');
+  const durationOptions = severe
+    ? SANCTION_DURATION_OPTIONS
+    : SANCTION_DURATION_OPTIONS.filter((option) => option.value !== null);
+  const sanctionType = selected ? getSanctionType(selected.id) : DEFAULT_SANCTION_TYPE;
+  const sanctionMinutes = selected ? getSanctionDuration(selected.id) : DEFAULT_SANCTION_DURATION;
+  const needsDuration = sanctionType !== 'warning';
+  const channelNick = selected?.streamerNickname || selected?.targetNickname;
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Box>
-        <StyledDashboardSectionTitle>Жалобы с сайта</StyledDashboardSectionTitle>
-        <StyledDashboardSectionHint>
-          Жалобы с кнопки «Пожаловаться». Открытые — в одном списке; исполнитель ставится при наказании или отклонении.
-          Открытые дольше {STAFF_STALE_HOURS}ч подсвечены.
-        </StyledDashboardSectionHint>
-      </Box>
-
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-        {STATUS_FILTERS.map((item) => (
-          <Chip
-            key={item.value || 'all'}
-            label={item.label}
-            onClick={() => setStatus(item.value)}
-            size="small"
-            sx={{
-              bgcolor: status === item.value ? 'rgba(142,123,255,0.25)' : 'rgba(255,255,255,0.06)',
-              color: '#fff',
-              border: status === item.value ? '1px solid rgba(142,123,255,0.45)' : '1px solid rgba(255,255,255,0.12)',
-            }}
-          />
-        ))}
-      </Box>
-
-      {error && <Typography sx={{ color: '#ff8a8a', fontSize: 14 }}>{error}</Typography>}
-      {actionError && <Typography sx={{ color: '#ff8a8a', fontSize: 14 }}>{actionError}</Typography>}
-
-      {reports.length === 0 ? (
-        <Box sx={panelSx}>
-          <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontSize: 14 }}>Жалоб пока нет</Typography>
-        </Box>
-      ) : (
-        reports.map((report) => {
-          const stale = isStaffQueueStale(report.updatedAt || report.createdAt, report.status, OPEN_STATUSES);
-          const sanctionType = getSanctionType(report.id);
-          const sanctionMinutes = getSanctionDuration(report.id);
-          const needsDuration = sanctionType !== 'warning';
-          return (
+    <StaffSplit
+      detailOpen={detailOpen}
+      onBack={() => setDetailOpen(false)}
+      toolbar={
+        <>
+          <Box>
+            <Typography sx={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.03em' }}>Жалобы</Typography>
+            <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', mt: 0.25 }}>
+              С кнопки «Пожаловаться». Дольше {STAFF_STALE_HOURS} ч отмечены.
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, alignItems: 'flex-end' }}>
             <Box
-              key={report.id}
               sx={{
-                ...panelSx,
                 display: 'flex',
-                flexDirection: 'column',
-                gap: 1.25,
-                borderColor: stale ? 'rgba(255,167,38,0.55)' : 'rgba(255,255,255,0.08)',
-                bgcolor: stale ? 'rgba(255,167,38,0.06)' : panelSx.bgcolor,
+                flexWrap: 'wrap',
+                p: '3px',
+                borderRadius: '10px',
+                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'rgba(255,255,255,0.03)',
               }}
             >
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-                <Chip
-                  label={statusLabelRu(report.status)}
-                  size="small"
-                  sx={{ bgcolor: 'rgba(0,0,0,0.25)', color: statusColor(report.status) }}
-                />
-                <Chip
-                  label={reasonLabel(report.reason)}
-                  size="small"
-                  sx={{ bgcolor: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.8)' }}
-                />
-                <Chip
-                  label={reportsCountLabel(report.reporterCount || 1)}
-                  size="small"
+              {STATUS_FILTERS.map((item) => (
+                <Box
+                  key={item.value || 'all'}
+                  component="button"
+                  onClick={() => setStatus(item.value)}
+                  sx={staffSegmentSx(status === item.value)}
+                >
+                  {item.label}
+                </Box>
+              ))}
+            </Box>
+            <Box
+              sx={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                p: '3px',
+                borderRadius: '10px',
+                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'rgba(255,255,255,0.03)',
+              }}
+            >
+              {STAFF_ASSIGNEE_FILTERS.map((item) => (
+                <Box
+                  key={item.value}
+                  component="button"
+                  onClick={() => setAssigneeFilter(item.value)}
+                  sx={staffSegmentSx(assigneeFilter === item.value)}
+                >
+                  {item.label}
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        </>
+      }
+      list={
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+          {error && <Typography sx={{ color: '#ff8a8a', fontSize: 14, px: 1 }}>{error}</Typography>}
+          {visible.length === 0 && (
+            <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontSize: 14, px: 1, py: 2 }}>Жалоб нет</Typography>
+          )}
+          {visible.map((report) => {
+            const stale = isStaffQueueStale(report.updatedAt || report.createdAt, report.status, OPEN_STATUSES);
+            const urgent = report.reason === 'child_safety' || report.reason === 'terrorism';
+            return (
+              <Box
+                key={report.id}
+                component="button"
+                onClick={() => openReport(report.id)}
+                sx={staffRowSx(report.id === selectedId)}
+              >
+                <Box
                   sx={{
-                    bgcolor: report.reporterCount > 1 ? 'rgba(142,123,255,0.22)' : 'rgba(255,255,255,0.06)',
-                    color: report.reporterCount > 1 ? '#cfc5ff' : 'rgba(255,255,255,0.7)',
+                    width: 3,
+                    borderRadius: 99,
+                    bgcolor: urgent
+                      ? '#ff6b6b'
+                      : stale
+                        ? '#ffb74d'
+                        : report.status === 'in_progress'
+                          ? '#8e7bff'
+                          : 'transparent',
                   }}
                 />
-                {stale && (
-                  <Chip
-                    label="Давно без ответа"
-                    size="small"
-                    sx={{ bgcolor: 'rgba(255,167,38,0.2)', color: '#ffb74d' }}
-                  />
-                )}
-                <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>
-                  кейс #{report.id} · {new Date(report.createdAt).toLocaleString()}
-                </Typography>
-              </Box>
-
-              <Typography sx={{ fontSize: 14, color: '#fff' }}>
-                {report.targetType === 'message'
-                  ? 'Сообщение'
-                  : report.targetType === 'stream'
-                    ? 'Стрим'
-                    : report.targetType === 'channel'
-                      ? 'Профиль / канал'
-                      : 'Пользователь'}
-                :{' '}
-                <Box component="span" sx={{ color: '#cfc5ff' }}>
-                  {report.targetNickname || report.targetUserId || '—'}
-                </Box>
-                {report.streamerNickname ? ` · канал ${report.streamerNickname}` : ''}
-                {report.streamId ? ` · stream #${report.streamId}` : ''}
-              </Typography>
-
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-                <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.55)' }}>Кто отправил:</Typography>
-                {(report.reporters.length > 0
-                  ? report.reporters
-                  : [
-                      {
-                        id: 0,
-                        reporterUserId: report.reporterUserId,
-                        reporterNickname: report.reporterNickname,
-                        details: report.details,
-                        createdAt: report.createdAt,
-                      },
-                    ]
-                ).map((reporter) => (
-                  <Box
-                    key={`${report.id}-${reporter.id || reporter.reporterUserId}`}
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography
                     sx={{
-                      pl: 1.25,
-                      borderLeft: '2px solid rgba(142,123,255,0.35)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 0.25,
+                      fontSize: 13.5,
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
                     }}
                   >
-                    <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.75)' }}>
-                      {reporter.reporterNickname || reporter.reporterUserId}
-                      <Box component="span" sx={{ color: 'rgba(255,255,255,0.35)', ml: 1, fontSize: 12 }}>
-                        {reporter.createdAt ? new Date(reporter.createdAt).toLocaleString() : ''}
-                      </Box>
-                    </Typography>
-                    {reporter.details && (
-                      <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>{reporter.details}</Typography>
+                    {report.targetNickname || report.streamerNickname || 'Без ника'} · {targetLabel(report)}
+                  </Typography>
+                  <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.5 }}>
+                    <Chip
+                      size="small"
+                      label={reasonLabel(report.reason)}
+                      sx={{ height: 18, fontSize: 11, color: urgent ? '#ffb4b4' : '#fff' }}
+                    />
+                    {report.reporterCount > 1 && (
+                      <Chip
+                        size="small"
+                        label={`${report.reporterCount} жалобы`}
+                        sx={{ height: 18, fontSize: 11, color: '#cfc5ff' }}
+                      />
                     )}
+                    {stale && <Chip size="small" label="Давно" sx={{ height: 18, fontSize: 11, color: '#ffb74d' }} />}
                   </Box>
-                ))}
-              </Box>
-
-              {report.messageSnapshot && (
-                <Box
-                  sx={{
-                    p: 1.25,
-                    borderRadius: 1,
-                    bgcolor: 'rgba(0,0,0,0.25)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    fontSize: 13,
-                    color: 'rgba(255,255,255,0.85)',
-                    whiteSpace: 'pre-wrap',
-                  }}
-                >
-                  {report.messageSnapshot}
                 </Box>
-              )}
-
-              {report.linkedSanctionId && (
-                <Typography sx={{ fontSize: 12, color: '#6fff79' }}>
-                  Связанная санкция #{report.linkedSanctionId}
+                <Typography sx={{ fontSize: 11, color: 'rgba(255,255,255,0.38)' }}>#{report.id}</Typography>
+              </Box>
+            );
+          })}
+        </Box>
+      }
+      detail={
+        selected ? (
+          <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
+            <Box sx={{ p: 2, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+              <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.38)' }}>
+                Кейс #{selected.id} · {statusLabelRu(selected.status)}
+              </Typography>
+              <Typography sx={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.03em', mt: 0.5 }}>
+                {selected.targetNickname || selected.streamerNickname || 'Жалоба'} · {targetLabel(selected)}
+              </Typography>
+            </Box>
+            <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5, flex: 1 }}>
+              {selected.targetUserId ? (
+                <StaffPersonBrief
+                  userId={selected.targetUserId}
+                  heading="На кого жалоба"
+                  showSafety
+                  showTickets={['Support', 'SupportLead', 'Admin', 'Owner'].includes(actorRole)}
+                />
+              ) : null}
+              {actionError && <Typography sx={{ color: '#ff8a8a', fontSize: 14 }}>{actionError}</Typography>}
+              {channelNick && (
+                <Typography sx={{ fontSize: 13 }}>
+                  Канал:{' '}
+                  <Link to={`/${channelNick}`} style={{ color: '#cfc5ff', fontWeight: 600 }}>
+                    {channelNick}
+                  </Link>
+                  {selected.streamId ? ` · стрим #${selected.streamId}` : ''}
                 </Typography>
               )}
-
-              {(report.status === 'resolved' || report.status === 'rejected') && (
-                <Box
-                  sx={{
-                    p: 1.25,
-                    borderRadius: 1,
-                    bgcolor: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 0.5,
-                  }}
-                >
-                  <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>
-                    Решение
-                    {report.assigneeNickname ? ` · ${report.assigneeNickname}` : ''}
-                    {report.resolvedAt ? ` · ${new Date(report.resolvedAt).toLocaleString()}` : ''}
-                  </Typography>
-                  {report.resolutionNote ? (
-                    <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.85)', whiteSpace: 'pre-wrap' }}>
-                      {report.resolutionNote}
+              {(selected.streamTitleAtReport ||
+                selected.streamStartedAt ||
+                selected.complaintOffsetSeconds != null) && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                  {selected.streamTitleAtReport && (
+                    <Typography sx={{ fontSize: 13 }}>
+                      Название в момент жалобы: {selected.streamTitleAtReport}
                     </Typography>
-                  ) : (
-                    <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>Без комментария</Typography>
+                  )}
+                  {selected.complaintOffsetSeconds != null && (
+                    <Typography sx={{ fontSize: 13 }}>
+                      Минута жалобы: {formatComplaintOffset(selected.complaintOffsetSeconds)}
+                    </Typography>
+                  )}
+                  {selected.streamStartedAt && (
+                    <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>
+                      Начало: {new Date(selected.streamStartedAt).toLocaleString()}
+                      {selected.streamEndedAt
+                        ? ` · конец: ${new Date(selected.streamEndedAt).toLocaleString()}`
+                        : ' · ещё идёт'}
+                    </Typography>
+                  )}
+                  {!selected.streamId && selected.streamTitleAtReport && (
+                    <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>Стрим удалён</Typography>
                   )}
                 </Box>
               )}
-
-              {(report.status === 'new' || report.status === 'in_progress') && (
+              {selected.messageSnapshot && (
+                <Box
+                  sx={{
+                    p: 1.25,
+                    borderRadius: 1.5,
+                    bgcolor: 'rgba(0,0,0,0.28)',
+                    border: '1px solid rgba(255,255,255,0.06)',
+                    whiteSpace: 'pre-wrap',
+                    fontSize: 13,
+                  }}
+                >
+                  {selected.messageSnapshot}
+                </Box>
+              )}
+              {(selected.reporters.length > 0 ? selected.reporters : []).map((reporter) => (
+                <Box
+                  key={`${selected.id}-${reporter.id}`}
+                  sx={{ pl: 1.25, borderLeft: '2px solid rgba(142,123,255,0.45)' }}
+                >
+                  <Typography sx={{ fontSize: 13 }}>{reporter.reporterNickname || reporter.reporterUserId}</Typography>
+                  {reporter.details && (
+                    <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>{reporter.details}</Typography>
+                  )}
+                </Box>
+              ))}
+              {selected.linkedSanctionId && (
+                <Typography sx={{ fontSize: 12, color: '#6fff79' }}>Санкция #{selected.linkedSanctionId}</Typography>
+              )}
+              {(selected.status === 'resolved' || selected.status === 'rejected') && (
+                <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', whiteSpace: 'pre-wrap' }}>
+                  {selected.resolutionNote || 'Без комментария'}
+                  {selected.assigneeNickname ? ` · ${selected.assigneeNickname}` : ''}
+                </Typography>
+              )}
+              {(selected.status === 'new' || selected.status === 'in_progress') && (
                 <>
                   <TextField
                     size="small"
                     label="Комментарий к решению"
-                    value={notes[report.id] || ''}
-                    onChange={(e) => setNotes((prev) => ({ ...prev, [report.id]: e.target.value.slice(0, 500) }))}
-                    sx={fieldSx}
+                    value={notes[selected.id] || ''}
+                    onChange={(event) =>
+                      setNotes((prev) => ({ ...prev, [selected.id]: event.target.value.slice(0, 500) }))
+                    }
+                    sx={staffFieldSx}
                     fullWidth
                   />
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
+                  <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                     <TextField
                       select
                       size="small"
                       label="Наказание"
                       value={sanctionType}
-                      onChange={(e) => setSanctionTypes((prev) => ({ ...prev, [report.id]: e.target.value }))}
-                      disabled={!report.targetUserId}
-                      sx={{ ...fieldSx, minWidth: 220 }}
+                      disabled={!selected.targetUserId}
+                      onChange={(event) => setSanctionTypes((prev) => ({ ...prev, [selected.id]: event.target.value }))}
+                      sx={{ ...staffFieldSx, minWidth: 180, flex: 1 }}
                     >
-                      {SANCTION_TYPE_OPTIONS.map((opt) => (
-                        <MenuItem key={opt.value} value={opt.value}>
-                          {opt.label} — {opt.hint}
+                      {typeOptions.map((option) => (
+                        <MenuItem key={option.value} value={option.value}>
+                          {option.label}
                         </MenuItem>
                       ))}
                     </TextField>
@@ -354,71 +426,84 @@ export const StaffReportsSection = () => {
                         size="small"
                         label="На сколько"
                         value={sanctionMinutes === null ? 'perm' : String(sanctionMinutes)}
-                        onChange={(e) => {
-                          const v = e.target.value;
+                        disabled={!selected.targetUserId}
+                        onChange={(event) => {
+                          const value = event.target.value;
                           setSanctionDurations((prev) => ({
                             ...prev,
-                            [report.id]: v === 'perm' ? null : Number(v),
+                            [selected.id]: value === 'perm' ? null : Number(value),
                           }));
                         }}
-                        disabled={!report.targetUserId}
-                        sx={{ ...fieldSx, minWidth: 140 }}
+                        sx={{ ...staffFieldSx, minWidth: 120 }}
                       >
-                        {SANCTION_DURATION_OPTIONS.map((opt) => (
-                          <MenuItem key={String(opt.value)} value={opt.value === null ? 'perm' : String(opt.value)}>
-                            {opt.label}
+                        {durationOptions.map((option) => (
+                          <MenuItem
+                            key={String(option.value)}
+                            value={option.value === null ? 'perm' : String(option.value)}
+                          >
+                            {option.label}
                           </MenuItem>
                         ))}
                       </TextField>
                     )}
-                    <Button
-                      size="small"
-                      disabled={busyId === report.id || !report.targetUserId}
-                      onClick={() =>
-                        runUpdate(report.id, {
-                          status: 'resolved',
-                          resolutionNote: notes[report.id] || sanctionActionLabel(sanctionType, sanctionMinutes),
-                          assignToMe: true,
-                          sanction: report.targetUserId
-                            ? {
-                                targetUserId: report.targetUserId,
-                                type: sanctionType,
-                                reason:
-                                  notes[report.id] ||
-                                  `${sanctionActionLabel(sanctionType, sanctionMinutes)} по жалобе #${report.id}`,
-                                durationMinutes: needsDuration ? sanctionMinutes : null,
-                              }
-                            : undefined,
-                        })
-                      }
-                      variant="contained"
-                      sx={{ textTransform: 'none', bgcolor: '#6d5dfb', '&:hover': { bgcolor: '#8e7bff' } }}
-                    >
-                      {report.targetUserId
-                        ? `Выдать: ${sanctionActionLabel(sanctionType, sanctionMinutes)}`
-                        : 'Нет цели для наказания'}
-                    </Button>
-                    <Button
-                      size="small"
-                      disabled={busyId === report.id}
-                      onClick={() =>
-                        runUpdate(report.id, {
-                          status: 'rejected',
-                          resolutionNote: notes[report.id] || 'Отклонено',
-                          assignToMe: true,
-                        })
-                      }
-                      sx={{ textTransform: 'none', color: '#ff8a8a' }}
-                    >
-                      Нарушения нет
-                    </Button>
                   </Box>
                 </>
               )}
             </Box>
-          );
-        })
-      )}
-    </Box>
+            {(selected.status === 'new' || selected.status === 'in_progress') && (
+              <Box
+                sx={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 1,
+                  p: 1.5,
+                  borderTop: '1px solid rgba(255,255,255,0.08)',
+                }}
+              >
+                <Button
+                  disabled={busyId === selected.id || !selected.targetUserId}
+                  onClick={() =>
+                    runUpdate(selected.id, {
+                      status: 'resolved',
+                      resolutionNote: notes[selected.id] || sanctionActionLabel(sanctionType, sanctionMinutes),
+                      assignToMe: true,
+                      sanction: selected.targetUserId
+                        ? {
+                            targetUserId: selected.targetUserId,
+                            type: sanctionType,
+                            reason:
+                              notes[selected.id] ||
+                              `${sanctionActionLabel(sanctionType, sanctionMinutes)} по жалобе #${selected.id}`,
+                            durationMinutes: needsDuration ? sanctionMinutes : null,
+                          }
+                        : undefined,
+                    })
+                  }
+                  variant="contained"
+                  sx={staffDangerButtonSx}
+                >
+                  {selected.targetUserId ? `Выдать: ${sanctionActionLabel(sanctionType, sanctionMinutes)}` : 'Нет цели'}
+                </Button>
+                <Button
+                  disabled={busyId === selected.id}
+                  onClick={() =>
+                    runUpdate(selected.id, {
+                      status: 'rejected',
+                      resolutionNote: notes[selected.id] || 'Отклонено',
+                      assignToMe: true,
+                    })
+                  }
+                  sx={{ textTransform: 'none', color: '#ff8a8a' }}
+                >
+                  Нарушения нет
+                </Button>
+              </Box>
+            )}
+          </Box>
+        ) : (
+          <Typography sx={{ color: 'rgba(255,255,255,0.5)', p: 2 }}>Выберите жалобу</Typography>
+        )
+      }
+    />
   );
 };

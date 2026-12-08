@@ -117,10 +117,10 @@ export const buildNotificationLink = (type: unknown, payload: Record<string, any
     case '7': {
       const ticketId = pickPayload<number | string>(payload, 'TicketId', 'ticketId');
       const messageId = pickPayload<number | string>(payload, 'MessageId', 'messageId');
-      if (ticketId == null) return '/settings/support?panel=questions';
+      if (ticketId == null) return '/support';
       const params = new URLSearchParams({ ticket: String(ticketId) });
       if (messageId != null) params.set('message', String(messageId));
-      return `/settings/support?${params.toString()}`;
+      return `/support?${params.toString()}`;
     }
     case 'platformsanction':
     case '8': {

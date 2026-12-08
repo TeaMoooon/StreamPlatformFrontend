@@ -8,7 +8,10 @@ import {
   updateStaffTicket,
 } from '../../../api/supportTicketsApi';
 import { STAFF_STALE_HOURS, isStaffQueueStale } from '../../../api/staffApi';
-import { StyledDashboardSectionHint, StyledDashboardSectionTitle } from '../../dashboardPage/StyledDashboardPage';
+import { STAFF_ASSIGNEE_FILTERS, StaffAssigneeFilter, matchesAssignee, matchesStaffQuery } from '../staff.constants';
+import { staffSegmentSx, useStaffChrome } from '../staffChrome';
+import { StaffPersonBrief } from '../StaffPersonBrief';
+import { openTicketAttachment } from '../../../api/supportTicketsApi';
 
 const OPEN_STATUSES = ['open', 'in_progress', 'waiting_user'];
 
@@ -49,7 +52,10 @@ const categoryLabel = (category: string) => {
 };
 
 export const StaffTicketsSection = () => {
+  const { query, actorUserId, actorRole } = useStaffChrome();
+  const showSafety = ['Safety', 'SafetyLead', 'Admin', 'Owner'].includes(actorRole);
   const [status, setStatus] = useState('open');
+  const [assigneeFilter, setAssigneeFilter] = useState<StaffAssigneeFilter>('all');
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +88,12 @@ export const StaffTicketsSection = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
-  const active = tickets.find((t) => t.id === activeId) || null;
+  const visibleTickets = tickets.filter(
+    (ticket) =>
+      matchesAssignee(assigneeFilter, ticket.assigneeUserId, actorUserId) &&
+      matchesStaffQuery(query, `${ticket.id} ${ticket.subject} ${ticket.userNickname || ''} ${ticket.category}`)
+  );
+  const active = visibleTickets.find((t) => t.id === activeId) || visibleTickets[0] || null;
 
   const run = async (id: number, fn: () => Promise<{ success: boolean; message?: string }>) => {
     setBusyId(id);
@@ -106,15 +117,17 @@ export const StaffTicketsSection = () => {
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box
+      sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%', minHeight: 0, overflow: 'auto', p: 2 }}
+    >
       <Box>
-        <StyledDashboardSectionTitle>Вопросы в поддержку</StyledDashboardSectionTitle>
-        <StyledDashboardSectionHint>
+        <Typography sx={{ fontSize: 18, fontWeight: 700, mb: 0.5 }}>Вопросы</Typography>
+        <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.55)' }}>
           Здесь только ответы пользователям. Мут и бан — у Safety. Открытые дольше {STAFF_STALE_HOURS}ч подсвечены.
-        </StyledDashboardSectionHint>
+        </Typography>
       </Box>
 
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
         {STATUS_FILTERS.map((item) => (
           <Chip
             key={item.value || 'all'}
@@ -128,6 +141,27 @@ export const StaffTicketsSection = () => {
             }}
           />
         ))}
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            p: '3px',
+            borderRadius: '10px',
+            border: '1px solid rgba(255,255,255,0.08)',
+            background: 'rgba(255,255,255,0.03)',
+          }}
+        >
+          {STAFF_ASSIGNEE_FILTERS.map((item) => (
+            <Box
+              key={item.value}
+              component="button"
+              onClick={() => setAssigneeFilter(item.value)}
+              sx={staffSegmentSx(assigneeFilter === item.value)}
+            >
+              {item.label}
+            </Box>
+          ))}
+        </Box>
       </Box>
 
       {error && <Typography sx={{ color: '#ff8a8a', fontSize: 14 }}>{error}</Typography>}
@@ -135,12 +169,12 @@ export const StaffTicketsSection = () => {
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '280px 1fr' }, gap: 2 }}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          {tickets.length === 0 ? (
+          {visibleTickets.length === 0 ? (
             <Box sx={panelSx}>
               <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontSize: 14 }}>Тикетов нет</Typography>
             </Box>
           ) : (
-            tickets.map((ticket) => {
+            visibleTickets.map((ticket) => {
               const stale = isStaffQueueStale(ticket.updatedAt || ticket.createdAt, ticket.status, OPEN_STATUSES);
               return (
                 <Box
@@ -194,9 +228,28 @@ export const StaffTicketsSection = () => {
               )}
             </Box>
             <Typography sx={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>{active.subject}</Typography>
-            <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.55)' }}>
-              Пользователь: {active.userNickname || active.userId}
-            </Typography>
+            <StaffPersonBrief userId={active.userId} heading="Автор вопроса" showSafety={showSafety} showTickets />
+            {active.attachments.length > 0 && (
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>Файлы</Typography>
+                {active.attachments.map((file) => (
+                  <Button
+                    key={file.id}
+                    onClick={() => openTicketAttachment('staff', active.id, file.id).catch(() => undefined)}
+                    sx={{
+                      p: 0,
+                      minWidth: 0,
+                      justifyContent: 'flex-start',
+                      textTransform: 'none',
+                      color: '#cfc5ff',
+                      fontSize: 13,
+                    }}
+                  >
+                    {file.fileName}
+                  </Button>
+                ))}
+              </Box>
+            )}
 
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, maxHeight: 360, overflow: 'auto' }}>
               {active.messages.map((msg) => (

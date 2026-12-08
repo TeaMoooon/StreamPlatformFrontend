@@ -105,6 +105,149 @@ export const searchStaffUsers = async (q: string, take = 20) => {
   return { success: true as const, users: rows.map(normalizeUser) };
 };
 
+export type StaffHistorySanction = {
+  id: number;
+  type: string;
+  status: string;
+  reason: string;
+  issuedByNickname?: string | null;
+  createdAt: string;
+  expiresAt?: string | null;
+  revokedByNickname?: string | null;
+  revokeReason?: string | null;
+  revokedAt?: string | null;
+};
+
+export type StaffHistoryTicket = {
+  id: number;
+  subject: string;
+  status: string;
+  category: string;
+  assigneeNickname?: string | null;
+  firstMessage: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type StaffHistoryReport = {
+  id: number;
+  targetType: string;
+  reason: string;
+  status: string;
+  details?: string | null;
+  streamTitleAtReport?: string | null;
+  complaintOffsetSeconds?: number | null;
+  resolutionNote?: string | null;
+  assigneeNickname?: string | null;
+  createdAt: string;
+};
+
+export type StaffHistoryLogin = {
+  id: number;
+  loggedInAt: string;
+  ipAddress: string;
+  deviceType: string;
+};
+
+const historyPage = async <T>(
+  userId: number,
+  section: string,
+  map: (raw: Record<string, unknown>) => T,
+  take = 10,
+  beforeId?: number
+) => {
+  const qs = new URLSearchParams({ take: String(take) });
+  if (beforeId) qs.set('beforeId', String(beforeId));
+  const result = await handleApiRequest<Record<string, unknown>[]>(
+    `${apiLocal()}/api/staff/users/${userId}/history/${section}?${qs}`,
+    { headers: authHeaders() }
+  );
+  if (!result.success || !result.data) return { success: false as const, message: result.message };
+  const rows = Array.isArray(result.data) ? result.data : [];
+  return { success: true as const, items: rows.map(map) };
+};
+
+const text = (raw: Record<string, unknown>, camel: string, pascal: string) => String(raw[camel] ?? raw[pascal] ?? '');
+const optionalText = (raw: Record<string, unknown>, camel: string, pascal: string) => {
+  const value = raw[camel] ?? raw[pascal];
+  return value == null || value === '' ? null : String(value);
+};
+
+export const fetchStaffSanctionHistory = (userId: number, take = 10, beforeId?: number) =>
+  historyPage(
+    userId,
+    'sanctions',
+    (raw): StaffHistorySanction => ({
+      id: Number(raw.id ?? raw.Id ?? 0),
+      type: text(raw, 'type', 'Type'),
+      status: text(raw, 'status', 'Status'),
+      reason: text(raw, 'reason', 'Reason'),
+      issuedByNickname: optionalText(raw, 'issuedByNickname', 'IssuedByNickname'),
+      createdAt: text(raw, 'createdAt', 'CreatedAt'),
+      expiresAt: optionalText(raw, 'expiresAt', 'ExpiresAt'),
+      revokedByNickname: optionalText(raw, 'revokedByNickname', 'RevokedByNickname'),
+      revokeReason: optionalText(raw, 'revokeReason', 'RevokeReason'),
+      revokedAt: optionalText(raw, 'revokedAt', 'RevokedAt'),
+    }),
+    take,
+    beforeId
+  );
+
+export const fetchStaffTicketHistory = (userId: number, take = 10, beforeId?: number) =>
+  historyPage(
+    userId,
+    'tickets',
+    (raw): StaffHistoryTicket => ({
+      id: Number(raw.id ?? raw.Id ?? 0),
+      subject: text(raw, 'subject', 'Subject'),
+      status: text(raw, 'status', 'Status'),
+      category: text(raw, 'category', 'Category'),
+      assigneeNickname: optionalText(raw, 'assigneeNickname', 'AssigneeNickname'),
+      firstMessage: text(raw, 'firstMessage', 'FirstMessage'),
+      createdAt: text(raw, 'createdAt', 'CreatedAt'),
+      updatedAt: text(raw, 'updatedAt', 'UpdatedAt'),
+    }),
+    take,
+    beforeId
+  );
+
+export const fetchStaffReportHistory = (userId: number, take = 10, beforeId?: number) =>
+  historyPage(
+    userId,
+    'reports',
+    (raw): StaffHistoryReport => ({
+      id: Number(raw.id ?? raw.Id ?? 0),
+      targetType: text(raw, 'targetType', 'TargetType'),
+      reason: text(raw, 'reason', 'Reason'),
+      status: text(raw, 'status', 'Status'),
+      details: optionalText(raw, 'details', 'Details'),
+      streamTitleAtReport: optionalText(raw, 'streamTitleAtReport', 'StreamTitleAtReport'),
+      complaintOffsetSeconds: (() => {
+        const offset = raw.complaintOffsetSeconds ?? raw.ComplaintOffsetSeconds;
+        return offset == null ? null : Number(offset);
+      })(),
+      resolutionNote: optionalText(raw, 'resolutionNote', 'ResolutionNote'),
+      assigneeNickname: optionalText(raw, 'assigneeNickname', 'AssigneeNickname'),
+      createdAt: text(raw, 'createdAt', 'CreatedAt'),
+    }),
+    take,
+    beforeId
+  );
+
+export const fetchStaffLoginHistory = (userId: number, take = 10, beforeId?: number) =>
+  historyPage(
+    userId,
+    'logins',
+    (raw): StaffHistoryLogin => ({
+      id: Number(raw.id ?? raw.Id ?? 0),
+      loggedInAt: text(raw, 'loggedInAt', 'LoggedInAt'),
+      ipAddress: text(raw, 'ipAddress', 'IpAddress'),
+      deviceType: text(raw, 'deviceType', 'DeviceType'),
+    }),
+    take,
+    beforeId
+  );
+
 export const fetchStaffUser = async (id: number) => {
   const result = await handleApiRequest<Record<string, unknown>>(`${apiLocal()}/api/staff/users/${id}`, {
     headers: authHeaders(),
@@ -178,8 +321,9 @@ export const revokeStaffSanction = async (id: number, reason?: string) => {
   return { success: true as const };
 };
 
-export const fetchStaffAudit = async (take = 80) => {
+export const fetchStaffAudit = async (take = 40, beforeId?: number) => {
   const qs = new URLSearchParams({ take: String(take) });
+  if (beforeId) qs.set('beforeId', String(beforeId));
   const result = await handleApiRequest<Record<string, unknown>[]>(`${apiLocal()}/api/staff/audit?${qs}`, {
     headers: authHeaders(),
   });

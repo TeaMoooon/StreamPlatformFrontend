@@ -6,14 +6,15 @@ import { DrawerComponent } from '../components/drawer/DrawerComponent';
 
 /**
  * Same shell as appLayout: permanent rail (desktop) + temporary drawer (mobile / expand).
- * Used by settings, dashboard, staff, channel manage.
+ * Used by settings, dashboard, channel manage.
+ * Staff passes rail=false: the follow/live rail is not part of that desk.
  */
-export const settingLayout = (PageComponent: () => JSX.Element, header = true, footer = true) => {
+export const settingLayout = (PageComponent: () => JSX.Element, header = true, _footer = true, rail = true) => {
   return function WithPage({ ...props }) {
     return (
       <Box sx={{ display: 'flex', width: '100%', minHeight: '100vh' }}>
-        <Sidebar />
-        <DrawerComponent />
+        {rail && <Sidebar />}
+        {rail && <DrawerComponent />}
         <Box
           sx={{
             display: 'flex',

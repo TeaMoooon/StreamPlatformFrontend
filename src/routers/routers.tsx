@@ -38,6 +38,12 @@ const StaffPage = lazy(() =>
   }))
 );
 
+const SupportPage = lazy(() =>
+  import('../pages/supportPage/SupportPage').then(({ SupportPage }) => ({
+    default: SupportPage,
+  }))
+);
+
 export const PrivateRoute = () => {
   const { isAuth } = useAppSelector((state) => state.user);
 
@@ -46,6 +52,7 @@ export const PrivateRoute = () => {
 
 export const routers = [
   { path: '/', Element: MainPage },
+  { path: '/support', Element: SupportPage },
   { path: '/:nickname', Element: UserPage },
 ];
 

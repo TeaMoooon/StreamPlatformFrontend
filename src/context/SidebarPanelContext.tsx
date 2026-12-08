@@ -1,4 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { fetchLiveStreamsFromApi } from '../api/liveStreamsApi';
 import { fetchtSubsribtionsMy } from '../store/actions/SubscribersActions';
 import { useAppSelector } from '../hooks/redux';
@@ -23,6 +24,8 @@ type SidebarPanelContextType = {
 const SidebarPanelContext = createContext<SidebarPanelContextType | undefined>(undefined);
 
 export const SidebarPanelProvider = ({ children }: { children: ReactNode }) => {
+  const { pathname } = useLocation();
+  const onStaffDesk = pathname === '/staff' || pathname.startsWith('/staff/');
   const { isAuth, data: profile } = useAppSelector((state) => state.user);
   const hasSession = Boolean(isAuth || profile?.id || hasAuthSession());
 
@@ -91,19 +94,22 @@ export const SidebarPanelProvider = ({ children }: { children: ReactNode }) => {
   }, [refreshStreams, refreshSubscriptions]);
 
   useEffect(() => {
+    if (onStaffDesk) return;
     void refreshStreams(false);
     const timer = window.setInterval(() => {
       void refreshStreams(true);
     }, SIDEBAR_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [refreshStreams]);
+  }, [refreshStreams, onStaffDesk]);
 
   useEffect(() => {
-    if (!hasSession) {
-      setSubscribers([]);
-      setSubsError(false);
-      setSubsLoading(false);
-      subsLoadedRef.current = false;
+    if (!hasSession || onStaffDesk) {
+      if (!hasSession) {
+        setSubscribers([]);
+        setSubsError(false);
+        setSubsLoading(false);
+        subsLoadedRef.current = false;
+      }
       return;
     }
 
@@ -113,10 +119,14 @@ export const SidebarPanelProvider = ({ children }: { children: ReactNode }) => {
     }, SUBS_POLL_MS);
 
     return () => window.clearInterval(timer);
-  }, [hasSession, profile?.id, refreshSubscriptions]);
+  }, [hasSession, profile?.id, refreshSubscriptions, onStaffDesk]);
+
+  const onStaffDeskRef = useRef(onStaffDesk);
+  onStaffDeskRef.current = onStaffDesk;
 
   useEffect(() => {
     const onSubscriptionChanged = () => {
+      if (onStaffDeskRef.current) return;
       void refreshSubscriptions(true);
     };
 
