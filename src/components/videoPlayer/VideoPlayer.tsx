@@ -34,9 +34,11 @@ import {
   LIVE_MANIFEST_MAX_AGE_MS,
   LIVE_MANIFEST_MAX_ATTEMPTS,
   LIVE_MANIFEST_RETRY_MS,
+  LIVE_STALL_RESTART_MS,
   KEYBOARD_SHORTCUTS,
   VOD_HLS_CONFIG,
 } from './videoPlayer.constants';
+import { mediaPlaylistUrl } from './liveManifest';
 import { getMutedStorage, getVolumeStorage, setMutedStorage, setVolumeStorage } from '../../utils/storage';
 import { resolveMediaUrl } from '../../utils/resolveMediaUrl';
 import { DEFAULT_AVATAR } from '../../constants/defaultAvatars';
@@ -187,8 +189,6 @@ export const VideoPlayer = ({
   const resolveSrc = (url: string) =>
     url.startsWith('http') ? url : `${window.location.origin}${url.startsWith('/') ? '' : '/'}${url}`;
 
-  const toVariantManifestUrl = (masterUrl: string) => masterUrl.replace(/master\.m3u8(\?.*)?$/, '720p/index.m3u8');
-
   const parseHttpDate = (value: string | null) => {
     if (!value) return null;
     const parsed = Date.parse(value);
@@ -203,16 +203,24 @@ export const VideoPlayer = ({
   };
 
   const waitForLiveManifest = async (masterUrl: string, cancelled: () => boolean) => {
-    const variantUrl = toVariantManifestUrl(masterUrl);
-
     for (let attempt = 0; attempt < LIVE_MANIFEST_MAX_ATTEMPTS; attempt++) {
       if (cancelled()) return false;
       try {
-        const response = await fetch(variantUrl, { method: 'GET', cache: 'no-store' });
-        if (response.ok) {
-          const body = await response.text();
-          const lastModified = parseHttpDate(response.headers.get('Last-Modified'));
-          if (isFreshLivePlaylist(body, lastModified)) return true;
+        const master = await fetch(masterUrl, { method: 'GET', cache: 'no-store' });
+        if (master.ok) {
+          const masterBody = await master.text();
+          const mediaUrl = mediaPlaylistUrl(masterUrl, masterBody);
+          if (mediaUrl === masterUrl) {
+            const lastModified = parseHttpDate(master.headers.get('Last-Modified'));
+            if (isFreshLivePlaylist(masterBody, lastModified)) return true;
+          } else {
+            const media = await fetch(mediaUrl, { method: 'GET', cache: 'no-store' });
+            if (media.ok) {
+              const mediaBody = await media.text();
+              const lastModified = parseHttpDate(media.headers.get('Last-Modified'));
+              if (isFreshLivePlaylist(mediaBody, lastModified)) return true;
+            }
+          }
         }
       } catch {
         // manifest not ready yet
@@ -365,7 +373,8 @@ export const VideoPlayer = ({
     hls.on(Hls.Events.LEVEL_SWITCHED, onLevelSwitched);
   };
 
-  // HLS lifecycle
+  // HLS lifecycle. Live stays on the page: after a gap the player waits for a
+  // fresh playlist and rebuilds hls.js; the viewer does not refresh.
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !src) return;
@@ -374,10 +383,35 @@ export const VideoPlayer = ({
     const saved = readSavedAudio();
     let hls: Hls | null = null;
     let cancelled = false;
-    let manifestRetryTimer: ReturnType<typeof setTimeout> | null = null;
-    let liveManifestAttempts = 0;
+    let restartTimer: ReturnType<typeof setTimeout> | null = null;
+    let stallTimer: ReturnType<typeof setInterval> | null = null;
+    let lastMediaAt = Date.now();
+    let starting = false;
 
     const isCancelled = () => cancelled;
+
+    const markMedia = () => {
+      lastMediaAt = Date.now();
+    };
+
+    const tearDownHls = () => {
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+      hlsRef.current = null;
+      isSwitchingLevelRef.current = false;
+    };
+
+    const scheduleRestart = (delay = LIVE_MANIFEST_RETRY_MS) => {
+      if (isCancelled()) return;
+      setIsLoading(true);
+      tearDownHls();
+      if (restartTimer) clearTimeout(restartTimer);
+      restartTimer = setTimeout(() => {
+        void startPlayback();
+      }, delay);
+    };
 
     const onPlay = () => {
       setIsPlaying(true);
@@ -394,6 +428,7 @@ export const VideoPlayer = ({
     };
     const onPlaying = () => {
       setIsLoading(false);
+      markMedia();
     };
     const onCanPlay = () => setIsLoading(false);
 
@@ -414,9 +449,10 @@ export const VideoPlayer = ({
       if (isCancelled()) return;
 
       if (Hls.isSupported()) {
-        hls?.destroy();
+        tearDownHls();
         hls = new Hls(mode === 'live' ? LIVE_HLS_CONFIG : VOD_HLS_CONFIG);
         hlsRef.current = hls;
+        markMedia();
 
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
           const parsed = hls!.levels.map((l, i) => ({
@@ -424,9 +460,14 @@ export const VideoPlayer = ({
             height: l.height,
           }));
           setLevels(parsed);
+          setCurrentLevel(-1);
           setIsLoading(false);
+          markMedia();
           video.play().catch(() => {});
         });
+
+        hls.on(Hls.Events.FRAG_LOADED, markMedia);
+        hls.on(Hls.Events.LEVEL_LOADED, markMedia);
 
         hls.on(Hls.Events.LEVEL_SWITCHING, () => {
           isSwitchingLevelRef.current = true;
@@ -440,30 +481,22 @@ export const VideoPlayer = ({
         hls.on(Hls.Events.ERROR, (_e, data) => {
           if (!hls) return;
 
-          const manifestMissing =
+          const playlistGone =
             data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
-            data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT;
+            data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT ||
+            data.details === Hls.ErrorDetails.LEVEL_LOAD_ERROR ||
+            data.details === Hls.ErrorDetails.LEVEL_LOAD_TIMEOUT;
 
-          if (mode === 'live' && manifestMissing && liveManifestAttempts < LIVE_MANIFEST_MAX_ATTEMPTS) {
-            liveManifestAttempts += 1;
-            setIsLoading(true);
-            hls.destroy();
-            hlsRef.current = null;
-            hls = null;
-            if (manifestRetryTimer) clearTimeout(manifestRetryTimer);
-            manifestRetryTimer = setTimeout(() => {
-              void startPlayback();
-            }, LIVE_MANIFEST_RETRY_MS);
+          // Live: rebuild instead of dying. One bad fragment stays with hls.js.
+          if (mode === 'live' && (data.fatal || playlistGone)) {
+            scheduleRestart();
             return;
           }
 
           if (!data.fatal) return;
           if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
           else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-          else {
-            hls.destroy();
-            hlsRef.current = null;
-          }
+          else tearDownHls();
         });
 
         hls.loadSource(resolved);
@@ -475,36 +508,45 @@ export const VideoPlayer = ({
     };
 
     const startPlayback = async () => {
-      if (isCancelled()) return;
-
-      if (mode === 'live') {
-        setIsLoading(true);
-        const ready = await waitForLiveManifest(resolved, isCancelled);
-        if (isCancelled()) return;
-        if (!ready) {
-          if (manifestRetryTimer) clearTimeout(manifestRetryTimer);
-          manifestRetryTimer = setTimeout(() => {
-            void startPlayback();
-          }, LIVE_MANIFEST_RETRY_MS);
-          return;
+      if (isCancelled() || starting) return;
+      starting = true;
+      try {
+        if (mode === 'live') {
+          setIsLoading(true);
+          const ready = await waitForLiveManifest(resolved, isCancelled);
+          if (isCancelled()) return;
+          if (!ready) {
+            scheduleRestart();
+            return;
+          }
         }
-      }
 
-      attachHls();
+        attachHls();
+      } finally {
+        starting = false;
+      }
     };
+
+    if (mode === 'live') {
+      stallTimer = setInterval(() => {
+        if (isCancelled() || !hls) return;
+        if (Date.now() - lastMediaAt < LIVE_STALL_RESTART_MS) return;
+        scheduleRestart();
+      }, 2000);
+    }
 
     void startPlayback();
 
     return () => {
       cancelled = true;
-      if (manifestRetryTimer) clearTimeout(manifestRetryTimer);
+      if (restartTimer) clearTimeout(restartTimer);
+      if (stallTimer) clearInterval(stallTimer);
       video.removeEventListener('play', onPlay);
       video.removeEventListener('pause', onPause);
       video.removeEventListener('waiting', onWaiting);
       video.removeEventListener('playing', onPlaying);
       video.removeEventListener('canplay', onCanPlay);
-      hls?.destroy();
-      hlsRef.current = null;
+      tearDownHls();
     };
   }, [src, mode]);
 

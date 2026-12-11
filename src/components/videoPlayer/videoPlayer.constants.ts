@@ -21,11 +21,14 @@ export const LIVE_HLS_CONFIG = {
   backBufferLength: 0,
 };
 
-/** Ожидание появления live-manifest (ffmpeg прогревается несколько секунд) */
+/** Ожидание появления live-manifest (лестница прогревается несколько секунд) */
 export const LIVE_MANIFEST_RETRY_MS = 2000;
+/** Одна серия ожидания свежего плейлиста (~60 с), затем плеер начинает следующую сам */
 export const LIVE_MANIFEST_MAX_ATTEMPTS = 30;
 /** Плейлист старше этого считается остатком прошлого эфира */
 export const LIVE_MANIFEST_MAX_AGE_MS = 15000;
+/** Нет новых сегментов — полный перезапуск hls.js, без F5 */
+export const LIVE_STALL_RESTART_MS = 12000;
 
 export const VOD_HLS_CONFIG = {
   enableWorker: true,
