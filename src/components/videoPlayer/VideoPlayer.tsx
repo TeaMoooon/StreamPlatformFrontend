@@ -24,6 +24,7 @@ import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import PictureInPictureAltIcon from '@mui/icons-material/PictureInPictureAlt';
 import SettingsIcon from '@mui/icons-material/Settings';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import CloseIcon from '@mui/icons-material/Close';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 import SensorsIcon from '@mui/icons-material/Sensors';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
@@ -35,10 +36,17 @@ import {
   LIVE_MANIFEST_MAX_ATTEMPTS,
   LIVE_MANIFEST_RETRY_MS,
   LIVE_STALL_RESTART_MS,
+  QUALITY_SLOW_HINT_COOLDOWN_MS,
   KEYBOARD_SHORTCUTS,
   VOD_HLS_CONFIG,
 } from './videoPlayer.constants';
 import { mediaPlaylistUrl } from './liveManifest';
+import {
+  getQualityPreference,
+  levelIndexForHeight,
+  setQualityPreference,
+  type QualityPreference,
+} from './qualityPreference';
 import { getMutedStorage, getVolumeStorage, setMutedStorage, setVolumeStorage } from '../../utils/storage';
 import { resolveMediaUrl } from '../../utils/resolveMediaUrl';
 import { DEFAULT_AVATAR } from '../../constants/defaultAvatars';
@@ -161,6 +169,8 @@ export const VideoPlayer = ({
   const volumeRef = useRef(getVolumeStorage());
   const mutedRef = useRef(hasSavedAudioPrefs() ? getMutedStorage() : true);
   const currentLevelRef = useRef(-1);
+  const qualityPreferenceRef = useRef<QualityPreference>(getQualityPreference());
+  const slowHintAtRef = useRef(0);
   const isSwitchingLevelRef = useRef(false);
   const isTouchUiRef = useRef(detectTouchUi());
 
@@ -172,10 +182,14 @@ export const VideoPlayer = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [levels, setLevels] = useState<{ index: number; height: number }[]>([]);
   const [currentLevel, setCurrentLevel] = useState(-1);
+  const [qualityPreference, setQualityPreferenceState] = useState<QualityPreference>(() => getQualityPreference());
   const [qualityOpen, setQualityOpen] = useState(false);
+  const [slowNetworkHint, setSlowNetworkHint] = useState(false);
   const [videoAspectRatio, setVideoAspectRatio] = useState<number | null>(null);
   const [viewportFitSize, setViewportFitSize] = useState<{ width: number; height: number } | null>(null);
   const qualityMenuRef = useRef<HTMLDivElement>(null);
+  const slowNetworkHintRef = useRef(false);
+  const stableFragCountRef = useRef(0);
   const [liveDelaySec, setLiveDelaySec] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const [playbackFlash, setPlaybackFlash] = useState<'play' | 'pause' | null>(null);
@@ -183,8 +197,37 @@ export const VideoPlayer = ({
   const isBehindLive = mode === 'live' && liveDelaySec > LIVE_CATCHUP_THRESHOLD_SEC;
 
   currentLevelRef.current = currentLevel;
+  qualityPreferenceRef.current = qualityPreference;
   volumeRef.current = volume;
   mutedRef.current = isMuted;
+  slowNetworkHintRef.current = slowNetworkHint;
+
+  const dismissSlowNetworkHint = useCallback((reason: 'user' | 'stable' = 'user') => {
+    slowNetworkHintRef.current = false;
+    stableFragCountRef.current = 0;
+    setSlowNetworkHint(false);
+    // After a stable recovery, allow a later stall to tip again.
+    if (reason === 'stable') slowHintAtRef.current = 0;
+  }, []);
+
+  const hintSlowNetwork = useCallback(() => {
+    if (qualityPreferenceRef.current === 'auto') return;
+    if (slowNetworkHintRef.current) return;
+    const now = Date.now();
+    if (now - slowHintAtRef.current < QUALITY_SLOW_HINT_COOLDOWN_MS) return;
+    slowHintAtRef.current = now;
+    stableFragCountRef.current = 0;
+    slowNetworkHintRef.current = true;
+    setSlowNetworkHint(true);
+    setShowControls(true);
+  }, []);
+
+  const noteStableMedia = useCallback(() => {
+    if (!slowNetworkHintRef.current) return;
+    stableFragCountRef.current += 1;
+    // A few successful segments in a row ≈ playback recovered.
+    if (stableFragCountRef.current >= 3) dismissSlowNetworkHint('stable');
+  }, [dismissSlowNetworkHint]);
 
   const resolveSrc = (url: string) =>
     url.startsWith('http') ? url : `${window.location.origin}${url.startsWith('/') ? '' : '/'}${url}`;
@@ -359,15 +402,24 @@ export const VideoPlayer = ({
     const video = videoRef.current;
     if (!hls || !video) return;
 
+    const preference: QualityPreference =
+      index < 0 ? 'auto' : (levels.find((level) => level.index === index)?.height ?? 'auto');
+    qualityPreferenceRef.current = preference;
+    setQualityPreferenceState(preference);
+    setQualityPreference(preference);
+    dismissSlowNetworkHint('user');
+
     const shouldResume = !video.paused;
     isSwitchingLevelRef.current = true;
     hls.currentLevel = index;
-    setCurrentLevel(index);
+    if (index < 0) setCurrentLevel(-1);
+    else setCurrentLevel(index);
     setQualityOpen(false);
 
     const onLevelSwitched = (_e: string, data: { level: number }) => {
       isSwitchingLevelRef.current = false;
       hls.off(Hls.Events.LEVEL_SWITCHED, onLevelSwitched);
+      setCurrentLevel(data.level);
       if (shouldResume && video.paused) video.play().catch(() => {});
     };
     hls.on(Hls.Events.LEVEL_SWITCHED, onLevelSwitched);
@@ -460,13 +512,31 @@ export const VideoPlayer = ({
             height: l.height,
           }));
           setLevels(parsed);
-          setCurrentLevel(-1);
+
+          const preference = qualityPreferenceRef.current;
+          if (preference === 'auto') {
+            hls!.currentLevel = -1;
+            setCurrentLevel(-1);
+          } else {
+            const index = levelIndexForHeight(parsed, preference);
+            if (index != null) {
+              hls!.currentLevel = index;
+              setCurrentLevel(index);
+            } else {
+              hls!.currentLevel = -1;
+              setCurrentLevel(-1);
+            }
+          }
+
           setIsLoading(false);
           markMedia();
           video.play().catch(() => {});
         });
 
-        hls.on(Hls.Events.FRAG_LOADED, markMedia);
+        hls.on(Hls.Events.FRAG_LOADED, () => {
+          markMedia();
+          noteStableMedia();
+        });
         hls.on(Hls.Events.LEVEL_LOADED, markMedia);
 
         hls.on(Hls.Events.LEVEL_SWITCHING, () => {
@@ -486,6 +556,11 @@ export const VideoPlayer = ({
             data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT ||
             data.details === Hls.ErrorDetails.LEVEL_LOAD_ERROR ||
             data.details === Hls.ErrorDetails.LEVEL_LOAD_TIMEOUT;
+
+          const bufferStalled = data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR;
+          if (bufferStalled || (data.fatal && data.type === Hls.ErrorTypes.NETWORK_ERROR)) {
+            hintSlowNetwork();
+          }
 
           // Live: rebuild instead of dying. One bad fragment stays with hls.js.
           if (mode === 'live' && (data.fatal || playlistGone)) {
@@ -531,6 +606,7 @@ export const VideoPlayer = ({
       stallTimer = setInterval(() => {
         if (isCancelled() || !hls) return;
         if (Date.now() - lastMediaAt < LIVE_STALL_RESTART_MS) return;
+        hintSlowNetwork();
         scheduleRestart();
       }, 2000);
     }
@@ -548,7 +624,7 @@ export const VideoPlayer = ({
       video.removeEventListener('canplay', onCanPlay);
       tearDownHls();
     };
-  }, [src, mode]);
+  }, [src, mode, hintSlowNetwork, noteStableMedia]);
 
   useEffect(() => {
     setVideoAspectRatio(null);
@@ -793,7 +869,21 @@ export const VideoPlayer = ({
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
   };
 
-  const qualityLabel = currentLevel >= 0 && levels[currentLevel] ? `${levels[currentLevel].height}p` : 'Авто';
+  const playingHeight = currentLevel >= 0 && levels[currentLevel] ? levels[currentLevel].height : null;
+  const qualityLabel =
+    qualityPreference === 'auto' ? (playingHeight ? `Авто · ${playingHeight}p` : 'Авто') : `${qualityPreference}p`;
+
+  const qualityMenuItemSx = {
+    color: 'rgba(255,255,255,0.88)',
+    '&.Mui-selected': {
+      bgcolor: 'rgba(142,123,255,0.28)',
+      color: '#fff',
+      fontWeight: 600,
+    },
+    '&.Mui-selected:hover': {
+      bgcolor: 'rgba(142,123,255,0.38)',
+    },
+  };
 
   const compactAspectRatio = videoAspectRatio ?? '16/9';
   const playerFillsHost = embeddedFills || isFullscreen;
@@ -1090,6 +1180,42 @@ export const VideoPlayer = ({
         </Box>
       )}
 
+      {slowNetworkHint && (
+        <Box
+          onClick={(e) => e.stopPropagation()}
+          sx={{
+            position: 'absolute',
+            left: 12,
+            right: 12,
+            bottom: showControls ? 64 : 16,
+            zIndex: 8,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            px: 1.5,
+            py: 1.15,
+            borderRadius: 1.5,
+            bgcolor: 'rgba(12,12,18,0.92)',
+            border: '1px solid rgba(142,123,255,0.45)',
+            color: '#fff',
+            boxShadow: '0 10px 28px rgba(0,0,0,0.45)',
+            transition: 'bottom 0.2s ease',
+          }}
+        >
+          <Typography sx={{ flex: 1, fontSize: 13, lineHeight: 1.35, fontWeight: 600 }}>
+            Проблемы со скоростью интернета — попробуйте снизить качество
+          </Typography>
+          <IconButton
+            size="small"
+            aria-label="Скрыть"
+            onClick={() => dismissSlowNetworkHint('user')}
+            sx={{ color: 'rgba(255,255,255,0.75)' }}
+          >
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </Box>
+      )}
+
       <Box
         onClick={(e) => e.stopPropagation()}
         sx={{
@@ -1157,11 +1283,21 @@ export const VideoPlayer = ({
                 }}
               >
                 <MenuList dense disablePadding sx={{ py: 0.5 }}>
-                  <MenuItem selected={currentLevel === -1} onClick={() => setQuality(-1)}>
+                  <MenuItem
+                    selected={qualityPreference === 'auto'}
+                    onClick={() => setQuality(-1)}
+                    sx={qualityMenuItemSx}
+                  >
                     Авто
+                    {qualityPreference === 'auto' && playingHeight ? ` · ${playingHeight}p` : ''}
                   </MenuItem>
                   {levels.map((l) => (
-                    <MenuItem key={l.index} selected={currentLevel === l.index} onClick={() => setQuality(l.index)}>
+                    <MenuItem
+                      key={l.index}
+                      selected={qualityPreference === l.height}
+                      onClick={() => setQuality(l.index)}
+                      sx={qualityMenuItemSx}
+                    >
                       {l.height}p
                     </MenuItem>
                   ))}

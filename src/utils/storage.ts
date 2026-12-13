@@ -15,11 +15,4 @@ export const getMutedStorage = () => {
   return localStorage.getItem('video-player-muted') === '1';
 };
 
-export const setQualityStorage = (level: number) => {
-  localStorage.setItem('video-player-quality', level.toString());
-};
-
-export const getQualityStorage = () => {
-  const saved = localStorage.getItem('video-player-quality');
-  return saved ? parseInt(saved) : -1;
-};
+// Quality preference (Auto / height) lives in videoPlayer/qualityPreference.ts.

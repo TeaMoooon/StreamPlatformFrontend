@@ -29,6 +29,8 @@ export const LIVE_MANIFEST_MAX_ATTEMPTS = 30;
 export const LIVE_MANIFEST_MAX_AGE_MS = 15000;
 /** Нет новых сегментов — полный перезапуск hls.js, без F5 */
 export const LIVE_STALL_RESTART_MS = 12000;
+/** Не чаще раза в минуту намекать снизить ручное качество */
+export const QUALITY_SLOW_HINT_COOLDOWN_MS = 60_000;
 
 export const VOD_HLS_CONFIG = {
   enableWorker: true,
