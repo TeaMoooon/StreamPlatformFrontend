@@ -29,6 +29,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   ChatEmoteOnly: 'В этом чате разрешены только эмодзи и эмоуты',
   ChatSubscribersOnly: 'Чат только для подписчиков канала',
   ChatSendFailed: 'Не удалось отправить сообщение',
+  JoinStreamFailed: 'Не удалось открыть эфир',
   Unauthorized: 'Войдите, чтобы писать в чат',
   NotJoinedToStream: 'Вы не подключены к чату стрима',
 };

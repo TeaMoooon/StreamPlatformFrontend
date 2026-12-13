@@ -149,15 +149,30 @@ export type StaffHistoryLogin = {
   deviceType: string;
 };
 
+export type StaffHistorySecurity = {
+  id: number;
+  action: string;
+  ipAddress: string;
+  deviceLabel: string;
+  details?: string | null;
+  createdAt: string;
+};
+
 const historyPage = async <T>(
   userId: number,
   section: string,
   map: (raw: Record<string, unknown>) => T,
   take = 10,
-  beforeId?: number
+  beforeId?: number,
+  extra?: Record<string, string>
 ) => {
   const qs = new URLSearchParams({ take: String(take) });
   if (beforeId) qs.set('beforeId', String(beforeId));
+  if (extra) {
+    Object.entries(extra).forEach(([key, value]) => {
+      if (value) qs.set(key, value);
+    });
+  }
   const result = await handleApiRequest<Record<string, unknown>[]>(
     `${apiLocal()}/api/staff/users/${userId}/history/${section}?${qs}`,
     { headers: authHeaders() }
@@ -246,6 +261,23 @@ export const fetchStaffLoginHistory = (userId: number, take = 10, beforeId?: num
     }),
     take,
     beforeId
+  );
+
+export const fetchStaffSecurityHistory = (userId: number, take = 10, beforeId?: number, action?: string) =>
+  historyPage(
+    userId,
+    'security',
+    (raw): StaffHistorySecurity => ({
+      id: Number(raw.id ?? raw.Id ?? 0),
+      action: text(raw, 'action', 'Action'),
+      ipAddress: text(raw, 'ipAddress', 'IpAddress'),
+      deviceLabel: text(raw, 'deviceLabel', 'DeviceLabel'),
+      details: optionalText(raw, 'details', 'Details'),
+      createdAt: text(raw, 'createdAt', 'CreatedAt'),
+    }),
+    take,
+    beforeId,
+    action ? { action } : undefined
   );
 
 export const fetchStaffUser = async (id: number) => {
@@ -350,6 +382,10 @@ export const auditActionLabel = (action: string) => {
     sanction_issued: 'Санкция выдана',
     sanction_revoked: 'Санкция снята',
     ticket_replied: 'Ответ в тикете',
+    ticket_assigned: 'Тикет взят',
+    ticket_status_changed: 'Статус тикета',
+    ticket_escalated: 'Тикет эскалирован',
+    ticket_file_opened: 'Файл тикета открыт',
     stream_key_reset: 'Сброс ключа',
     report_resolved: 'Жалоба закрыта',
     appeal_created: 'Апелляция создана',
