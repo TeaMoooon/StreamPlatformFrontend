@@ -1,5 +1,6 @@
 import { handleApiRequest } from '../utils/handleApiRequest';
 import { authHeaders, sessionAuthHeaders } from './httpClient';
+import { apiUrl } from '../utils/apiBase';
 
 export type StreamDashboardSettings = {
   streamName: string;
@@ -13,7 +14,7 @@ export type StreamDashboardSettings = {
   startedAt?: string | null;
 };
 
-const apiBase = () => `${process.env.REACT_APP_API_LOCAL}/api/streamers`;
+const apiBase = () => apiUrl('/api/streamers');
 
 const normalizeSettings = (raw: Record<string, unknown>): StreamDashboardSettings => ({
   streamName: String(raw.streamName ?? raw.StreamName ?? ''),

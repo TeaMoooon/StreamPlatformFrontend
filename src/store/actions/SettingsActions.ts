@@ -7,13 +7,14 @@ import { apiFetch, sessionAuthHeaders } from '../../api/httpClient';
 import { handleApiRequest } from '../../utils/handleApiRequest';
 import { SettingsSlice } from '../slices/SettingsSlice';
 import { RootState } from '../store';
+import { apiUrl } from '../../utils/apiBase';
 
 const { SettingsSliceFetch, SettingsSliceError, SettingsSliceSuccess } = SettingsSlice.actions;
 
 export const changeProfileData = (data: FormData) => async (dispatch: AppDispatch) => {
   const token = await ensureAccessToken();
   if (!token) return { success: false, message: 'Вы не авторизованы' };
-  const result = await handleApiRequest(`${process.env.REACT_APP_API_SETTINGS}/profile`, {
+  const result = await handleApiRequest(`${apiUrl('/api/settings')}/profile`, {
     method: 'PUT',
     credentials: 'include',
     headers: sessionAuthHeaders(),
@@ -31,7 +32,7 @@ export const postStreamKey = () => async (dispatch: AppDispatch, getState: () =>
     dispatch(SettingsSliceFetch());
     const token = await ensureAccessToken();
     if (!token) return;
-    const response = await apiFetch(`${process.env.REACT_APP_API_SETTINGS}/streamKey`, {
+    const response = await apiFetch(`${apiUrl('/api/settings')}/streamKey`, {
       method: 'PUT',
     });
     const data = await response.json().catch(() => ({}));
@@ -58,7 +59,7 @@ export const postStreamKey = () => async (dispatch: AppDispatch, getState: () =>
 export const updateCurrentStream = async (values: FormData) => {
   const token = await ensureAccessToken();
   if (!token) return { success: false, message: 'Вы не авторизованы' };
-  return handleApiRequest(`${process.env.REACT_APP_API_SETTINGS}/stream`, {
+  return handleApiRequest(`${apiUrl('/api/settings')}/stream`, {
     method: 'PUT',
     credentials: 'include',
     headers: sessionAuthHeaders(),
@@ -96,7 +97,7 @@ export const fetchLoginHistory = async (
   if (!token) return { success: false, message: 'Вы не авторизованы' };
 
   try {
-    const response = await apiFetch(`${process.env.REACT_APP_API_SETTINGS}/login-history?skip=${skip}&take=${take}`, {
+    const response = await apiFetch(`${apiUrl('/api/settings')}/login-history?skip=${skip}&take=${take}`, {
       method: 'GET',
     });
     if (!response.ok) {
@@ -166,7 +167,7 @@ export const fetchAuthSessions = async (): Promise<{
   if (!token) return { success: false, message: 'Вы не авторизованы' };
 
   try {
-    const response = await apiFetch(`${process.env.REACT_APP_API_SETTINGS}/sessions`, { method: 'GET' });
+    const response = await apiFetch(`${apiUrl('/api/settings')}/sessions`, { method: 'GET' });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       return { success: false, message: error.message || error.error || 'Не удалось загрузить сеансы' };
@@ -186,7 +187,7 @@ export const revokeAuthSession = async (
   if (!token) return { success: false, message: 'Вы не авторизованы' };
 
   try {
-    const response = await apiFetch(`${process.env.REACT_APP_API_SETTINGS}/sessions/${sessionId}`, {
+    const response = await apiFetch(`${apiUrl('/api/settings')}/sessions/${sessionId}`, {
       method: 'DELETE',
     });
     const body = await response.json().catch(() => ({}));
@@ -208,7 +209,7 @@ export const revokeOtherAuthSessions = async (): Promise<{ success: boolean; mes
   if (!token) return { success: false, message: 'Вы не авторизованы' };
 
   try {
-    const response = await apiFetch(`${process.env.REACT_APP_API_SETTINGS}/sessions/revoke-others`, {
+    const response = await apiFetch(`${apiUrl('/api/settings')}/sessions/revoke-others`, {
       method: 'POST',
     });
     const body = await response.json().catch(() => ({}));
@@ -230,7 +231,7 @@ export const revokeAllAuthSessions = async (): Promise<{
   if (!token) return { success: false, message: 'Вы не авторизованы' };
 
   try {
-    const response = await apiFetch(`${process.env.REACT_APP_API_SETTINGS}/sessions/revoke-all`, {
+    const response = await apiFetch(`${apiUrl('/api/settings')}/sessions/revoke-all`, {
       method: 'POST',
     });
     const body = await response.json().catch(() => ({}));
@@ -253,8 +254,8 @@ export const fetchCategory = async (search?: string) => {
   if (!token) return { success: false, message: 'Вы не авторизованы' };
 
   const url = search
-    ? `${process.env.REACT_APP_API_SETTINGS}/categories?search=${encodeURIComponent(search)}&page=1&pageSize=20`
-    : `${process.env.REACT_APP_API_SETTINGS}/categories?page=1&pageSize=20`;
+    ? `${apiUrl('/api/settings')}/categories?search=${encodeURIComponent(search)}&page=1&pageSize=20`
+    : `${apiUrl('/api/settings')}/categories?page=1&pageSize=20`;
 
   try {
     const response = await apiFetch(url, {

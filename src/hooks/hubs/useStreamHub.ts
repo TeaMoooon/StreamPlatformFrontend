@@ -4,6 +4,7 @@ import { createGuestKey } from '../../utils/createGuestKey';
 import { IStream } from '../../types/share';
 import { hasAuthSession } from '../../api/authSession';
 import { mapStreamFromHub } from './streamHub.utils';
+import { apiUrl } from '../../utils/apiBase';
 
 interface UseStreamHubProps {
   nickname: string | undefined;
@@ -24,7 +25,7 @@ export const useStreamHub = ({ nickname, userData, authUserId = null }: UseStrea
   const joinedNicknameRef = useRef<string | null>(null);
   /** Whether the current hub was negotiated with a JWT (cookie). */
   const connectedWithAuthRef = useRef(false);
-  const hubUrlRef = useRef(`${process.env.REACT_APP_API_LOCAL}/hubs/streamHub`);
+  const hubUrlRef = useRef(apiUrl('/hubs/streamHub'));
   const startGenerationRef = useRef(0);
 
   const [currentStream, setCurrentStream] = useState<IStream | null>(null);

@@ -1,4 +1,5 @@
 import { getCookie, removeCookie } from '../utils/cookieFunctions';
+import { apiUrl } from '../utils/apiBase';
 
 /**
  * Non-HttpOnly marker set by the API (`sp_auth=1`).
@@ -49,7 +50,7 @@ export const refreshAccessToken = async (): Promise<string | null> => {
     if (!hasAuthSession()) return null;
 
     try {
-      const response = await fetch(`${process.env.REACT_APP_API_USER}/refresh`, {
+      const response = await fetch(`${apiUrl('/api/users')}/refresh`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

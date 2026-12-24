@@ -10,6 +10,7 @@ import { sanitizeStreamersLeague } from '../../utils/streamersLeague';
 import { SIDEBAR_LIVE_FETCH_PAGE_SIZE } from '../../components/sidebar/sidebar.constants';
 import { ISubscriber } from '../../types/share';
 import { fetchLiveStreamsFromApi } from '../../api/liveStreamsApi';
+import { apiUrl } from '../../utils/apiBase';
 
 export { normalizeOnlineUser } from '../../api/liveStreamsApi';
 
@@ -60,7 +61,7 @@ export const fecthStreamHistory =
     try {
       dispatch(StreamsHistoryFetch());
       const response = await fetch(
-        `${process.env.REACT_APP_API_USER}/${nickname}/streams/history?page=${page}&pageSize=${pageSize}`
+        `${apiUrl('/api/users')}/${nickname}/streams/history?page=${page}&pageSize=${pageSize}`
       );
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);

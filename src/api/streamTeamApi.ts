@@ -1,5 +1,6 @@
 import { handleApiRequest } from '../utils/handleApiRequest';
 import { authHeaders } from './httpClient';
+import { apiUrl } from '../utils/apiBase';
 
 export type StreamTeamRole = 'Moderator' | 'Assistant';
 
@@ -21,7 +22,7 @@ export type StreamTeamAccess = {
   canAssignAssistants: boolean;
 };
 
-const teamApiBase = () => `${process.env.REACT_APP_API_LOCAL}/api/streamers`;
+const teamApiBase = () => apiUrl('/api/streamers');
 
 const normalizeMember = (raw: Record<string, unknown>): StreamTeamMember => ({
   userId: Number(raw.userId ?? raw.UserId ?? 0),

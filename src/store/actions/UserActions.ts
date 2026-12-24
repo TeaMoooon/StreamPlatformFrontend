@@ -13,6 +13,7 @@ import {
   refreshAccessToken,
 } from '../../api/authSession';
 import { apiFetch } from '../../api/httpClient';
+import { apiUrl } from '../../utils/apiBase';
 
 const { UserFetch, UserFetchError, UserFetchSuccess, UserLogout } = UserProfileSlice.actions;
 const { SelectUserFetch, SelectUserError, SelectUserFetchSuccess, Clear } = SelectUserSlice.actions;
@@ -27,7 +28,7 @@ export const loginUser = async ({
   password: string;
 }): Promise<LoginResult> => {
   try {
-    const response = await fetch(`${process.env.REACT_APP_API_USER}/login`, {
+    const response = await fetch(`${apiUrl('/api/users')}/login`, {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -58,7 +59,7 @@ export const loginUser = async ({
 
 export const logoutUser = () => async (dispatch: AppDispatch) => {
   try {
-    await fetch(`${process.env.REACT_APP_API_USER}/logout`, {
+    await fetch(`${apiUrl('/api/users')}/logout`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -77,7 +78,7 @@ export const logoutUser = () => async (dispatch: AppDispatch) => {
 };
 
 export const registrationUser = async (username: string, email: string, password: string) => {
-  return handleApiRequest(`${process.env.REACT_APP_API_USER}/register`, {
+  return handleApiRequest(`${apiUrl('/api/users')}/register`, {
     method: 'POST',
     credentials: 'include',
     headers: {
@@ -97,7 +98,7 @@ export const userProfile = () => async (dispatch: AppDispatch) => {
 
   try {
     dispatch(UserFetch());
-    let response = await apiFetch(`${process.env.REACT_APP_API_USER}/profile`, {
+    let response = await apiFetch(`${apiUrl('/api/users')}/profile`, {
       method: 'GET',
     });
 
@@ -108,7 +109,7 @@ export const userProfile = () => async (dispatch: AppDispatch) => {
         dispatch(UserLogout());
         return { ok: false, unauthorized: true };
       }
-      response = await apiFetch(`${process.env.REACT_APP_API_USER}/profile`, {
+      response = await apiFetch(`${apiUrl('/api/users')}/profile`, {
         method: 'GET',
       });
     }
@@ -140,7 +141,7 @@ export const userProfile = () => async (dispatch: AppDispatch) => {
 export const fetchUserByNickname = (nickname: string) => async (dispatch: AppDispatch) => {
   try {
     dispatch(SelectUserFetch());
-    const response = await fetch(`${process.env.REACT_APP_API_USER}/by-nickname/${nickname}`, {
+    const response = await fetch(`${apiUrl('/api/users')}/by-nickname/${nickname}`, {
       credentials: 'include',
     });
     if (!response.ok) {
@@ -165,7 +166,7 @@ export const fetchUserByNickname = (nickname: string) => async (dispatch: AppDis
 export const fetchUserById = (id: number) => async (dispatch: AppDispatch) => {
   try {
     dispatch(SelectUserFetch());
-    const response = await fetch(`${process.env.REACT_APP_API_USER}/public-profile-id?userId=${id}`, {
+    const response = await fetch(`${apiUrl('/api/users')}/public-profile-id?userId=${id}`, {
       credentials: 'include',
     });
     if (!response.ok) {
@@ -181,9 +182,9 @@ export const fetchUserById = (id: number) => async (dispatch: AppDispatch) => {
 
 // проверки для регистрации
 export const checkExistEmail = async (email: string) => {
-  return handleApiRequest<{ exists: boolean }>(`${process.env.REACT_APP_API_USER}/exists/email/${email}`);
+  return handleApiRequest<{ exists: boolean }>(`${apiUrl('/api/users')}/exists/email/${email}`);
 };
 
 export const checkExistNickname = async (nickname: string) => {
-  return handleApiRequest<{ exists: boolean }>(`${process.env.REACT_APP_API_USER}/exists/nickname/${nickname}`);
+  return handleApiRequest<{ exists: boolean }>(`${apiUrl('/api/users')}/exists/nickname/${nickname}`);
 };

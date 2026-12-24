@@ -1,5 +1,6 @@
 import { authHeaders } from './httpClient';
 import { handleApiRequest } from '../utils/handleApiRequest';
+import { getApiBase } from '../utils/apiBase';
 
 export type ReportTargetType = 'user' | 'message' | 'channel' | 'stream';
 
@@ -89,7 +90,7 @@ export const REPORT_REASON_OPTIONS: { value: ReportReason; label: string }[] = (
   .filter(([value]) => value !== 'illegal')
   .map(([value, label]) => ({ value, label }));
 
-const apiLocal = () => process.env.REACT_APP_API_LOCAL;
+const apiLocal = () => getApiBase();
 
 const normalizeReporter = (raw: Record<string, unknown>): PlatformReportReporter => ({
   id: Number(raw.id ?? raw.Id ?? 0),

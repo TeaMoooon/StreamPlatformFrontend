@@ -3,6 +3,7 @@ import { apiFetch } from '../../api/httpClient';
 import { ISubscriber } from '../../types/share';
 import { normalizeSubscriber } from './StreamsActions';
 import { resolveMediaUrl } from '../../utils/resolveMediaUrl';
+import { apiUrl } from '../../utils/apiBase';
 
 const mapSubscription = (raw: Record<string, unknown>): ISubscriber => {
   const item = normalizeSubscriber(raw);
@@ -18,7 +19,7 @@ export const fetchtSubsribtionsMy = async (): Promise<ISubscriber[] | null> => {
   try {
     if (!hasAuthSession()) return [];
 
-    const response = await apiFetch(`${process.env.REACT_APP_API_SUBSCRIPTIONS}/me/following`);
+    const response = await apiFetch(`${apiUrl('/api/subscriptions')}/me/following`);
     if (!response.ok) {
       console.error('Ошибка получения подписок', response.statusText);
       return null;
@@ -38,7 +39,7 @@ export const subscribeToUser = async (id: number) => {
   try {
     const token = await ensureAccessToken();
     if (!token) return;
-    const response = await apiFetch(`${process.env.REACT_APP_API_SUBSCRIPTIONS}/follow/${id}`, {
+    const response = await apiFetch(`${apiUrl('/api/subscriptions')}/follow/${id}`, {
       method: 'POST',
     });
     if (!response.ok) {
@@ -58,7 +59,7 @@ export const deleteSubscribe = async (id: number) => {
   try {
     const token = await ensureAccessToken();
     if (!token) return;
-    const response = await apiFetch(`${process.env.REACT_APP_API_SUBSCRIPTIONS}/unfollow/${id}`, {
+    const response = await apiFetch(`${apiUrl('/api/subscriptions')}/unfollow/${id}`, {
       method: 'POST',
     });
     if (!response.ok) {
@@ -76,7 +77,7 @@ export const deleteSubscribe = async (id: number) => {
 // список подписчиков пользователя (авторизованный или гостевой ключ)
 export const streamerFolows = async (id: number) => {
   try {
-    const response = await apiFetch(`${process.env.REACT_APP_API_SUBSCRIPTIONS}/${id}/subscribers`, {
+    const response = await apiFetch(`${apiUrl('/api/subscriptions')}/${id}/subscribers`, {
       method: 'GET',
     });
     if (!response.ok) {

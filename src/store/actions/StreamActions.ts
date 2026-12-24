@@ -6,6 +6,7 @@ import { StreamSlice } from '../slices/StreamSlice';
 import { ensureAccessToken } from '../../api/authSession';
 import { apiFetch, authHeaders } from '../../api/httpClient';
 import { handleApiRequest } from '../../utils/handleApiRequest';
+import { apiUrl } from '../../utils/apiBase';
 
 const { SettingsSliceFetch, SettingsSliceError, SettingsSliceSuccess } = SettingsSlice.actions;
 const { StreamSliceError, StreamSliceFetch, StreamSliceSuccess } = StreamSlice.actions;
@@ -32,7 +33,7 @@ export const fetchStreamKey = (opts?: { force?: boolean }) => async (dispatch: A
       dispatch(SettingsSliceFetch());
       const token = await ensureAccessToken();
       if (!token) return;
-      const response = await apiFetch(`${process.env.REACT_APP_API_USER}/stream-key`, {
+      const response = await apiFetch(`${apiUrl('/api/users')}/stream-key`, {
         method: 'GET',
       });
       const data = await response.json().catch(() => ({}));
@@ -70,7 +71,7 @@ export const fetchStreamKey = (opts?: { force?: boolean }) => async (dispatch: A
 export const fetchStreamView = (nickname: string) => async (dispatch: AppDispatch) => {
   try {
     dispatch(StreamSliceFetch());
-    const response = await fetch(`${process.env.REACT_APP_API_STREAM_VIEW}/${nickname}`);
+    const response = await fetch(`${apiUrl('/api/StreamView')}/${nickname}`);
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       dispatch(
@@ -88,7 +89,7 @@ export const fetchStreamView = (nickname: string) => async (dispatch: AppDispatc
 export const fetchStatusCurrentStream = async () => {
   const token = await ensureAccessToken();
   if (!token) return { success: false, message: 'Вы не авторизованы' };
-  return handleApiRequest(`${process.env.REACT_APP_API_STREAM}/status`, {
+  return handleApiRequest(`${apiUrl('/api/Stream')}/status`, {
     method: 'GET',
     credentials: 'include',
     headers: authHeaders(),

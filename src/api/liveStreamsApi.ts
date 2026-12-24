@@ -1,6 +1,7 @@
 import { apiFetch } from './httpClient';
 import { sanitizeStreamersLeague } from '../utils/streamersLeague';
 import { IStreamOnline, IStreamsData } from '../types/share';
+import { apiUrl } from '../utils/apiBase';
 
 export const normalizeOnlineUser = (raw: Record<string, unknown>): IStreamOnline => ({
   nickname: String(raw.nickname ?? raw.Nickname ?? ''),
@@ -30,7 +31,7 @@ export const fetchLiveStreamsFromApi = async (
     if (categoryId && categoryId > 0) qs.set('categoryId', String(categoryId));
     if (tag) qs.set('tag', tag);
 
-    const response = await apiFetch(`${process.env.REACT_APP_API_USER}/online/streams?${qs}`);
+    const response = await apiFetch(`${apiUrl('/api/users')}/online/streams?${qs}`);
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => null);

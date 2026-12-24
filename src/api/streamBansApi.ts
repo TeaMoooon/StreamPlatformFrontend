@@ -1,5 +1,6 @@
 import { handleApiRequest } from '../utils/handleApiRequest';
 import { authHeaders } from './httpClient';
+import { apiUrl } from '../utils/apiBase';
 
 export type StreamChatBan = {
   userId: number;
@@ -8,7 +9,7 @@ export type StreamChatBan = {
   bannedAt: string;
 };
 
-const bansApiBase = () => `${process.env.REACT_APP_API_LOCAL}/api/streamers`;
+const bansApiBase = () => apiUrl('/api/streamers');
 
 const normalizeBan = (raw: Record<string, unknown>): StreamChatBan => ({
   userId: Number(raw.userId ?? raw.UserId ?? 0),

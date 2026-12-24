@@ -7,11 +7,12 @@ import { mapHubNotification } from '../../store/actions/NotificationActions';
 import { hasAuthSession } from '../../api/authSession';
 import { useHeaderModal } from '../../context/HeaderModalContext';
 import { AlertType } from '../../types/share';
+import { apiUrl } from '../../utils/apiBase';
 
 /** Connects to NotificationHub while authenticated and pushes into Redux + optional alert. */
 export const useNotificationHub = (enabled: boolean) => {
   const hubRef = useRef<signalR.HubConnection | null>(null);
-  const hubUrl = `${process.env.REACT_APP_API_LOCAL}/hubs/notificationHub`;
+  const hubUrl = apiUrl('/hubs/notificationHub');
   const dispatch = useDispatch<AppDispatch>();
   const { showAlert } = useHeaderModal();
   const { AddNotification } = NotificationSlice.actions;

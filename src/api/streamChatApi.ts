@@ -1,5 +1,6 @@
 import { handleApiRequest } from '../utils/handleApiRequest';
 import { authHeaders } from './httpClient';
+import { apiUrl } from '../utils/apiBase';
 import { fetchStreamTeamAccess } from './streamTeamApi';
 import { ChatMode } from '../components/chat/chat.constants';
 import { normalizeChatMode } from '../components/chat/chat.utils';
@@ -23,7 +24,7 @@ export type StreamChatModerationLogEntry = {
   createdAt: string;
 };
 
-const apiBase = () => `${process.env.REACT_APP_API_LOCAL}/api/streamers`;
+const apiBase = () => apiUrl('/api/streamers');
 
 const normalizeSettings = (raw: Record<string, unknown>): StreamChatSettings => ({
   slowModeSeconds: Number(raw.slowModeSeconds ?? raw.SlowModeSeconds ?? 0),

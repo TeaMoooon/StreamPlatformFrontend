@@ -1,6 +1,7 @@
 import { apiFetch } from './httpClient';
+import { apiUrl, getApiBase } from '../utils/apiBase';
 
-const apiLocal = () => process.env.REACT_APP_API_LOCAL;
+const apiLocal = () => getApiBase();
 
 export type SearchScope = 'all' | 'channels' | 'categories' | 'tags';
 
@@ -31,7 +32,7 @@ export type GlobalSearchResult = {
 
 export const searchChannels = async (q: string, take = 6): Promise<SearchChannelHit[]> => {
   const qs = new URLSearchParams({ q, take: String(take) });
-  const response = await apiFetch(`${process.env.REACT_APP_API_USER}/search?${qs}`);
+  const response = await apiFetch(`${apiUrl('/api/users')}/search?${qs}`);
   if (!response.ok) return [];
   const rows = await response.json();
   if (!Array.isArray(rows)) return [];

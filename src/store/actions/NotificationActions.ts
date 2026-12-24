@@ -16,6 +16,7 @@ import GavelIcon from '@mui/icons-material/Gavel';
 // types
 import { INotificationBase, INotificationUnified } from '../../types/share';
 import { createSelector } from '@reduxjs/toolkit';
+import { apiUrl } from '../../utils/apiBase';
 
 export const notificationWithPagination =
   (page = 1, limit = 5) =>
@@ -24,7 +25,7 @@ export const notificationWithPagination =
     if (!token) return;
     try {
       dispatch(NotificationFetch());
-      const response = await apiFetch(`${process.env.REACT_APP_API_NOTIFICATIONS}?page=${page}&limit=${limit}`);
+      const response = await apiFetch(`${apiUrl('/api/Notifications')}?page=${page}&limit=${limit}`);
       if (!response.ok) {
         console.error('Ошибка получения уведомлений', response.statusText);
         return null;
@@ -43,7 +44,7 @@ export const notificationMarkRead = (arrIDMark: Array<number>) => async (dispatc
   if (!token) return;
   try {
     dispatch(NotificationFetch());
-    const response = await apiFetch(`${process.env.REACT_APP_API_NOTIFICATIONS}/mark-read`, {
+    const response = await apiFetch(`${apiUrl('/api/Notifications')}/mark-read`, {
       method: 'POST',
       body: JSON.stringify(arrIDMark),
     });
@@ -64,7 +65,7 @@ export const notificationAllRead = () => async (dispatch: AppDispatch) => {
 
   try {
     dispatch(NotificationFetch());
-    const response = await apiFetch(`${process.env.REACT_APP_API_NOTIFICATIONS}/mark-all-read`, {
+    const response = await apiFetch(`${apiUrl('/api/Notifications')}/mark-all-read`, {
       method: 'POST',
     });
     if (!response.ok) {

@@ -1,5 +1,6 @@
 import { apiFetch, authHeaders } from './httpClient';
 import { handleApiRequest } from '../utils/handleApiRequest';
+import { getApiBase } from '../utils/apiBase';
 
 export type TicketCategory = 'account' | 'stream' | 'payments' | 'abuse' | 'other';
 export type TicketStatus = 'open' | 'in_progress' | 'waiting_user' | 'resolved' | 'closed';
@@ -54,7 +55,7 @@ export const TICKET_CATEGORY_LABELS: Record<string, string> = {
   other: 'Другое',
 };
 
-const apiLocal = () => process.env.REACT_APP_API_LOCAL;
+const apiLocal = () => getApiBase();
 
 const normalizeMessage = (raw: Record<string, unknown>): SupportTicketMessage => ({
   id: Number(raw.id ?? raw.Id ?? 0),

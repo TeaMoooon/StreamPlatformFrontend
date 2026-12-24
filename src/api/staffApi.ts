@@ -1,7 +1,8 @@
 import { authHeaders } from './httpClient';
 import { handleApiRequest } from '../utils/handleApiRequest';
+import { getApiBase } from '../utils/apiBase';
 
-const apiLocal = () => process.env.REACT_APP_API_LOCAL;
+const apiLocal = () => getApiBase();
 
 export type StaffRole = 'User' | 'Support' | 'SupportLead' | 'Safety' | 'SafetyLead' | 'Admin' | 'Owner';
 
