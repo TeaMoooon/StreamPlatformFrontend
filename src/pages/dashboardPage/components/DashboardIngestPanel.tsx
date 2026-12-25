@@ -6,6 +6,7 @@ import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import CastOutlinedIcon from '@mui/icons-material/CastOutlined';
 import { useHeaderModal } from '../../../context/HeaderModalContext';
 import { settingsFieldSx, settingsOutlinedButtonSx, settingsPanelSx } from '../../settingsPage/settings.styles';
+import { ObsQualityConfig } from './ObsQualityConfig';
 
 const copyText = async (text: string) => {
   if (!text) return false;
@@ -149,6 +150,8 @@ export const DashboardIngestPanel = ({
           </Typography>
         </>
       )}
+
+      <ObsQualityConfig />
     </Box>
   );
 };

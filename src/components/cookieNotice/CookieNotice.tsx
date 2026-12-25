@@ -27,7 +27,8 @@ export const CookieNotice = () => {
         left: '50%',
         bottom: { xs: '16px', sm: '24px' },
         transform: 'translateX(-50%)',
-        width: { xs: 'calc(100% - 32px)', sm: 'min(720px, calc(100vw - 48px))' },
+        width: { xs: 'calc(100% - 32px)', sm: 'max-content' },
+        maxWidth: { xs: 'calc(100% - 32px)', sm: 'calc(100vw - 48px)' },
         zIndex: 1200,
         boxSizing: 'border-box',
         display: 'flex',
@@ -148,19 +149,19 @@ export const CookieNotice = () => {
               </Box>
             </Box>
           </Box>
-          <Box
-            component="a"
-            href="/privacy-policy"
-            sx={{
-              fontSize: 13,
-              lineHeight: 1.4,
-              color: '#9692b5',
-              textDecoration: 'none',
-              transition: 'color 0.2s',
-              '&:hover': { color: '#c4baff' },
-            }}
-          >
-            Подробнее
+          <Box component="p" sx={{ m: 0, fontSize: 13, lineHeight: 1.4, color: '#9692b5' }}>
+            Продолжая пользоваться сайтом, вы соглашаетесь с{' '}
+            <Box
+              component="a"
+              href="/privacy-policy"
+              sx={{
+                color: '#c4baff',
+                textDecoration: 'underline',
+                '&:hover': { color: '#fff' },
+              }}
+            >
+              политикой конфиденциальности
+            </Box>
           </Box>
         </Box>
       </Box>

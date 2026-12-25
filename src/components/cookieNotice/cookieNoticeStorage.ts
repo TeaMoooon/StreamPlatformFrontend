@@ -1,5 +1,5 @@
 /** Informational notice. A later advertising consent must use a new key. */
-export const COOKIE_NOTICE_STORAGE_KEY = 'cookie-notice-v6';
+export const COOKIE_NOTICE_STORAGE_KEY = 'cookie-notice-v9';
 
 export const isCookieNoticeDismissed = () => {
   try {

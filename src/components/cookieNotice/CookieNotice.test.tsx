@@ -12,7 +12,11 @@ describe('CookieNotice', () => {
     render(<CookieNotice />);
     expect(screen.getByRole('complementary', { name: 'Уведомление о cookie' })).toBeInTheDocument();
     expect(screen.getByText('Cookie в кадре')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Подробнее' })).toHaveAttribute('href', '/privacy-policy');
+    expect(screen.getByText(/Продолжая пользоваться сайтом/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'политикой конфиденциальности' })).toHaveAttribute(
+      'href',
+      '/privacy-policy'
+    );
   });
 
   test('Принять hides the notice and remembers this version', async () => {
