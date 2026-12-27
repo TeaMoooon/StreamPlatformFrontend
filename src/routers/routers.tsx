@@ -32,17 +32,33 @@ const ChannelManagePage = lazy(() =>
   }))
 );
 
-const StaffPage = lazy(() =>
-  import('../pages/staffPage/StaffPage').then(({ StaffPage }) => ({
-    default: StaffPage,
-  }))
-);
-
 const SupportPage = lazy(() =>
   import('../pages/supportPage/SupportPage').then(({ SupportPage }) => ({
     default: SupportPage,
   }))
 );
+
+const staffRouters =
+  process.env.REACT_APP_BUILD_TARGET === 'public'
+    ? []
+    : [
+        {
+          path: '/staff',
+          Element: lazy(() =>
+            import('../pages/staffPage/StaffPage').then(({ StaffPage }) => ({
+              default: StaffPage,
+            }))
+          ),
+        },
+        {
+          path: '/staff/:section',
+          Element: lazy(() =>
+            import('../pages/staffPage/StaffPage').then(({ StaffPage }) => ({
+              default: StaffPage,
+            }))
+          ),
+        },
+      ];
 
 export const PrivateRoute = () => {
   const { isAuth } = useAppSelector((state) => state.user);
@@ -61,8 +77,7 @@ export const privateRouters = [
   { path: '/settings/:section', Element: SettingsPage },
   { path: '/dashboard', Element: DashboardPage },
   { path: '/dashboard/:section', Element: DashboardPage },
-  { path: '/staff', Element: StaffPage },
-  { path: '/staff/:section', Element: StaffPage },
+  ...staffRouters,
   { path: '/:nickname/manage', Element: ChannelManagePage },
   { path: '/:nickname/manage/:section', Element: ChannelManagePage },
 ];

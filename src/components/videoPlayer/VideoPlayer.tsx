@@ -1344,9 +1344,17 @@ export const VideoPlayer = ({
         slotProps={{
           backdrop: isFullscreen ? { sx: { position: 'absolute' } } : undefined,
         }}
+        PaperProps={{
+          sx: {
+            m: { xs: '12px', sm: 4 },
+            width: { xs: 'calc(100% - 24px)', sm: undefined },
+            maxWidth: { xs: 'calc(100vw - 24px)', sm: undefined },
+            maxHeight: 'calc(100dvh - 24px)',
+          },
+        }}
       >
         <DialogTitle>Горячие клавиши</DialogTitle>
-        <DialogContent>
+        <DialogContent sx={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
           {KEYBOARD_SHORTCUTS.map((s) => (
             <Typography key={s.keys} sx={{ py: 0.5 }}>
               <strong>{s.keys}</strong> — {s.action}

@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Box, Button, Chip, CircularProgress, TextField, Typography } from '@mui/material';
+import { SupportTicket } from '../../../api/supportTicketsApi';
 import {
-  SupportTicket,
+  fetchStaffTicketAttachmentBlob,
   fetchStaffTickets,
   replyStaffTicket,
   resetTicketStreamKey,
   updateStaffTicket,
-} from '../../../api/supportTicketsApi';
+} from '../../../api/staffTicketsApi';
 import { STAFF_STALE_HOURS, isStaffQueueStale } from '../../../api/staffApi';
-import { STAFF_ASSIGNEE_FILTERS, StaffAssigneeFilter, matchesAssignee, matchesStaffQuery } from '../staff.constants';
-import { staffSegmentSx, useStaffChrome } from '../staffChrome';
+import { matchesAssignee, matchesStaffQuery } from '../staff.constants';
+import { useStaffChrome } from '../staffChrome';
 import { StaffPersonBrief } from '../StaffPersonBrief';
-import { openTicketAttachment } from '../../../api/supportTicketsApi';
+import { TicketAttachments } from '../../../components/ticketAttachments/TicketAttachments';
+import { StaffQueueFilters, emptyStaffQueueFilters, staffQueueDayEnd, staffQueueDayStart } from '../StaffQueueFilters';
 
 const OPEN_STATUSES = ['open', 'in_progress', 'waiting_user'];
 
@@ -37,7 +39,7 @@ const STATUS_FILTERS = [
   { value: 'waiting_user', label: 'Ждут пользователя' },
   { value: 'resolved', label: 'Решённые' },
   { value: 'closed', label: 'Закрытые' },
-  { value: '', label: 'Все' },
+  { value: 'all', label: 'Все' },
 ];
 
 const categoryLabel = (category: string) => {
@@ -52,10 +54,9 @@ const categoryLabel = (category: string) => {
 };
 
 export const StaffTicketsSection = () => {
-  const { query, actorUserId, actorRole } = useStaffChrome();
+  const { query, actorUserId, actorRole, canSeeOthersTickets } = useStaffChrome();
   const showSafety = ['Safety', 'SafetyLead', 'Admin', 'Owner'].includes(actorRole);
-  const [status, setStatus] = useState('open');
-  const [assigneeFilter, setAssigneeFilter] = useState<StaffAssigneeFilter>('all');
+  const [filters, setFilters] = useState(emptyStaffQueueFilters());
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +69,14 @@ export const StaffTicketsSection = () => {
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-    const result = await fetchStaffTickets(status, 100);
+    const result = await fetchStaffTickets({
+      status: filters.status,
+      take: 100,
+      from: staffQueueDayStart(filters.from),
+      to: staffQueueDayEnd(filters.to),
+      assigneeUserId: filters.assigneeUserId ? Number(filters.assigneeUserId) : undefined,
+      user: filters.user.trim() || undefined,
+    });
     setIsLoading(false);
     if (!result.success) {
       setError(result.message);
@@ -81,19 +89,23 @@ export const StaffTicketsSection = () => {
     } else if (!activeId && result.tickets[0]) {
       setActiveId(result.tickets[0].id);
     }
-  }, [status, activeId]);
+  }, [filters, activeId]);
 
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status]);
+  }, [filters]);
 
   const visibleTickets = tickets.filter(
     (ticket) =>
-      matchesAssignee(assigneeFilter, ticket.assigneeUserId, actorUserId) &&
+      matchesAssignee(filters.assignee, ticket.assigneeUserId, actorUserId) &&
       matchesStaffQuery(query, `${ticket.id} ${ticket.subject} ${ticket.userNickname || ''} ${ticket.category}`)
   );
   const active = visibleTickets.find((t) => t.id === activeId) || visibleTickets[0] || null;
+  const takenByMe = Boolean(active && active.assigneeUserId === actorUserId);
+  const canWorkActive = Boolean(
+    active && (takenByMe || (canSeeOthersTickets && active.assigneeUserId != null && active.assigneeUserId > 0))
+  );
 
   const run = async (id: number, fn: () => Promise<{ success: boolean; message?: string }>) => {
     setBusyId(id);
@@ -127,42 +139,13 @@ export const StaffTicketsSection = () => {
         </Typography>
       </Box>
 
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-        {STATUS_FILTERS.map((item) => (
-          <Chip
-            key={item.value || 'all'}
-            label={item.label}
-            onClick={() => setStatus(item.value)}
-            size="small"
-            sx={{
-              bgcolor: status === item.value ? 'rgba(142,123,255,0.25)' : 'rgba(255,255,255,0.06)',
-              color: '#fff',
-              border: status === item.value ? '1px solid rgba(142,123,255,0.45)' : '1px solid rgba(255,255,255,0.12)',
-            }}
-          />
-        ))}
-        <Box
-          sx={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            p: '3px',
-            borderRadius: '10px',
-            border: '1px solid rgba(255,255,255,0.08)',
-            background: 'rgba(255,255,255,0.03)',
-          }}
-        >
-          {STAFF_ASSIGNEE_FILTERS.map((item) => (
-            <Box
-              key={item.value}
-              component="button"
-              onClick={() => setAssigneeFilter(item.value)}
-              sx={staffSegmentSx(assigneeFilter === item.value)}
-            >
-              {item.label}
-            </Box>
-          ))}
-        </Box>
-      </Box>
+      <StaffQueueFilters
+        statuses={STATUS_FILTERS}
+        value={filters}
+        onChange={setFilters}
+        canSeeOthers={canSeeOthersTickets}
+        queue="tickets"
+      />
 
       {error && <Typography sx={{ color: '#ff8a8a', fontSize: 14 }}>{error}</Typography>}
       {actionError && <Typography sx={{ color: '#ff8a8a', fontSize: 14 }}>{actionError}</Typography>}
@@ -228,28 +211,18 @@ export const StaffTicketsSection = () => {
               )}
             </Box>
             <Typography sx={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>{active.subject}</Typography>
-            <StaffPersonBrief userId={active.userId} heading="Автор вопроса" showSafety={showSafety} showTickets />
-            {active.attachments.length > 0 && (
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>Файлы</Typography>
-                {active.attachments.map((file) => (
-                  <Button
-                    key={file.id}
-                    onClick={() => openTicketAttachment('staff', active.id, file.id).catch(() => undefined)}
-                    sx={{
-                      p: 0,
-                      minWidth: 0,
-                      justifyContent: 'flex-start',
-                      textTransform: 'none',
-                      color: '#cfc5ff',
-                      fontSize: 13,
-                    }}
-                  >
-                    {file.fileName}
-                  </Button>
-                ))}
-              </Box>
-            )}
+            <StaffPersonBrief
+              userId={active.userId}
+              heading="Автор вопроса"
+              showSafety={showSafety}
+              showTickets
+              ticketId={active.id}
+            />
+            <TicketAttachments
+              ticketId={active.id}
+              files={active.attachments}
+              loadBlob={(attachmentId) => fetchStaffTicketAttachmentBlob(active.id, attachmentId)}
+            />
 
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, maxHeight: 360, overflow: 'auto' }}>
               {active.messages.map((msg) => (
@@ -270,6 +243,12 @@ export const StaffTicketsSection = () => {
               ))}
             </Box>
 
+            {!canWorkActive && active.status !== 'resolved' && active.status !== 'closed' && (
+              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.55)' }}>
+                Просмотр не берёт вопрос в работу. Нажмите «В работу», затем можно отвечать.
+              </Typography>
+            )}
+
             <TextField
               label="Ответ"
               value={reply}
@@ -278,12 +257,13 @@ export const StaffTicketsSection = () => {
               minRows={2}
               sx={fieldSx}
               fullWidth
+              disabled={!canWorkActive}
             />
 
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
               <Button
                 size="small"
-                disabled={busyId === active.id || !reply.trim()}
+                disabled={busyId === active.id || !reply.trim() || !canWorkActive}
                 onClick={() => run(active.id, () => replyStaffTicket(active.id, reply.trim()))}
                 variant="contained"
                 sx={{ textTransform: 'none', bgcolor: '#6d5dfb', '&:hover': { bgcolor: '#8e7bff' } }}
@@ -292,7 +272,7 @@ export const StaffTicketsSection = () => {
               </Button>
               <Button
                 size="small"
-                disabled={busyId === active.id}
+                disabled={busyId === active.id || takenByMe}
                 onClick={() =>
                   run(active.id, () => updateStaffTicket(active.id, { status: 'in_progress', assignToMe: true }))
                 }
@@ -302,10 +282,8 @@ export const StaffTicketsSection = () => {
               </Button>
               <Button
                 size="small"
-                disabled={busyId === active.id}
-                onClick={() =>
-                  run(active.id, () => updateStaffTicket(active.id, { status: 'resolved', assignToMe: true }))
-                }
+                disabled={busyId === active.id || !canWorkActive}
+                onClick={() => run(active.id, () => updateStaffTicket(active.id, { status: 'resolved' }))}
                 sx={{ textTransform: 'none', color: '#6fff79' }}
               >
                 Вопрос решён
@@ -320,14 +298,14 @@ export const StaffTicketsSection = () => {
               </Button>
             </Box>
 
-            {!active.escalatedReportId && (
+            {!active.escalatedReportId && canWorkActive && (
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'flex-start', mt: 1 }}>
                 <TextField
                   label="ID нарушителя"
                   value={escalateTargetUserId}
                   onChange={(e) => setEscalateTargetUserId(e.target.value.replace(/\D/g, '').slice(0, 10))}
                   size="small"
-                  sx={{ ...fieldSx, width: 160 }}
+                  sx={{ ...fieldSx, width: '100%', maxWidth: 160, minWidth: 0 }}
                   helperText="Не автор тикета"
                   FormHelperTextProps={{ sx: { color: 'rgba(255,255,255,0.4)' } }}
                 />
@@ -343,7 +321,6 @@ export const StaffTicketsSection = () => {
                         escalateReason: 'other',
                         escalateDetails: active.messages[0]?.body,
                         escalateTargetUserId: Number(escalateTargetUserId),
-                        assignToMe: true,
                       });
                       if (result.success) setEscalateTargetUserId('');
                       return result;

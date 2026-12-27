@@ -20,7 +20,7 @@ import { Avatar, IconButton, MenuItem } from '@mui/material';
 import PersonIcon from '@mui/icons-material/Person';
 import SettingsIcon from '@mui/icons-material/Settings';
 import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
-import { fetchStaffMe } from '../../../api/reportsApi';
+import { fetchStaffMe } from '../../../api/staffMeApi';
 import { DEFAULT_AVATAR } from '../../../constants/defaultAvatars';
 import { resolveMediaUrl } from '../../../utils/resolveMediaUrl';
 
@@ -179,12 +179,19 @@ export const HeaderMenuAvatar = () => {
       >
         {menuData
           .filter((item) => (item.authOnly ? isAuth : true))
-          .map((item, index) => (
-            <MenuItem sx={menuItemSx} key={index} component={Link} to={item.href}>
-              {item.icon && <item.icon />}
-              {item.value}
-            </MenuItem>
-          ))}
+          .map((item, index) =>
+            item.href === '/staff' && process.env.REACT_APP_BUILD_TARGET === 'public' ? (
+              <MenuItem sx={menuItemSx} key={index} component="a" href="/staff">
+                {item.icon && <item.icon />}
+                {item.value}
+              </MenuItem>
+            ) : (
+              <MenuItem sx={menuItemSx} key={index} component={Link} to={item.href}>
+                {item.icon && <item.icon />}
+                {item.value}
+              </MenuItem>
+            )
+          )}
         {isAuth ? (
           <MenuItem sx={menuItemSx} onClick={logout}>
             <LogoutIcon />

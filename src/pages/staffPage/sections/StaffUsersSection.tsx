@@ -243,7 +243,7 @@ export const StaffUsersSection = ({ canManageStaffRoles, canModeratePlatform, ac
                     label="Роль"
                     value={roleDraft}
                     onChange={(event) => setRoleDraft(event.target.value)}
-                    sx={{ ...staffFieldSx, minWidth: 180, flex: 1 }}
+                    sx={{ ...staffFieldSx, minWidth: 0, flex: '1 1 140px', width: '100%' }}
                   >
                     {roleOptions.map((opt) => (
                       <MenuItem key={opt.value} value={opt.value}>
@@ -297,7 +297,7 @@ export const StaffUsersSection = ({ canManageStaffRoles, canModeratePlatform, ac
                           label="Наказание"
                           value={sanctionType}
                           onChange={(event) => setSanctionType(event.target.value)}
-                          sx={{ ...staffFieldSx, minWidth: 160, flex: 1 }}
+                          sx={{ ...staffFieldSx, minWidth: 0, flex: '1 1 140px', width: '100%' }}
                         >
                           {typeOptions.map((option) => (
                             <MenuItem key={option.value} value={option.value}>
@@ -315,7 +315,7 @@ export const StaffUsersSection = ({ canManageStaffRoles, canModeratePlatform, ac
                               const value = event.target.value;
                               setSanctionDuration(value === 'perm' ? null : Number(value));
                             }}
-                            sx={{ ...staffFieldSx, minWidth: 120 }}
+                            sx={{ ...staffFieldSx, minWidth: 0, flex: '1 1 120px' }}
                           >
                             {durationOptions.map((option) => (
                               <MenuItem

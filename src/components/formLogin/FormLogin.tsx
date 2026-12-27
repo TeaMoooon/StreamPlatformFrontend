@@ -90,9 +90,7 @@ export const FormLogin = ({
       autoComplete="on"
     >
       {({ values, handleChange, handleBlur, touched, errors }) => (
-        <Form
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '20px', width: '100%' }}
-        >
+        <Form style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '14px', width: '100%' }}>
           <StyledTextFieldRegular
             label="Логин или электронная почта"
             onChange={handleChange}
@@ -113,7 +111,7 @@ export const FormLogin = ({
               id="outlined-adornment-password"
               name="password"
               autoComplete="current-password"
-              sx={{ borderRadius: '50px' }}
+              sx={{ borderRadius: '12px', width: '100%' }}
               endAdornment={
                 <InputAdornment position="end">
                   <StyledIconButton

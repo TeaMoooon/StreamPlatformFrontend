@@ -100,7 +100,7 @@ const normalizeReporter = (raw: Record<string, unknown>): PlatformReportReporter
   createdAt: String(raw.createdAt ?? raw.CreatedAt ?? ''),
 });
 
-const normalizeReport = (raw: Record<string, unknown>): PlatformReport => {
+export const normalizeReport = (raw: Record<string, unknown>): PlatformReport => {
   const reportersRaw = (raw.reporters ?? raw.Reporters ?? []) as Record<string, unknown>[];
   const reporters = Array.isArray(reportersRaw) ? reportersRaw.map(normalizeReporter) : [];
   const reporterCount = Number(raw.reporterCount ?? raw.ReporterCount ?? reporters.length ?? 1);
@@ -139,74 +139,6 @@ const normalizeReport = (raw: Record<string, unknown>): PlatformReport => {
 export const createPlatformReport = async (payload: CreateReportPayload) => {
   const result = await handleApiRequest<Record<string, unknown>>(`${apiLocal()}/api/reports`, {
     method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify(payload),
-  });
-
-  if (!result.success || !result.data) {
-    return { success: false as const, message: result.message };
-  }
-
-  return { success: true as const, report: normalizeReport(result.data) };
-};
-
-export const fetchStaffMe = async () => {
-  const result = await handleApiRequest<Record<string, unknown>>(`${apiLocal()}/api/staff/me`, {
-    headers: authHeaders(),
-  });
-
-  if (!result.success || !result.data) {
-    return { success: false as const, message: result.message };
-  }
-
-  const permissions = (result.data.permissions ?? result.data.Permissions ?? {}) as Record<string, unknown>;
-  const rawRole = String(result.data.role ?? result.data.Role ?? '');
-  const role = rawRole === 'Moderator' ? 'Safety' : rawRole === 'SuperAdmin' ? 'Owner' : rawRole;
-  return {
-    success: true as const,
-    userId: Number(result.data.userId ?? result.data.UserId ?? 0),
-    nickname: String(result.data.nickname ?? result.data.Nickname ?? ''),
-    role,
-    permissions: {
-      canAccessStaffPanel: Boolean(permissions.canAccessStaffPanel ?? permissions.CanAccessStaffPanel),
-      canManageTickets: Boolean(permissions.canManageTickets ?? permissions.CanManageTickets),
-      canModeratePlatform: Boolean(permissions.canModeratePlatform ?? permissions.CanModeratePlatform),
-      canManageStaffRoles: Boolean(permissions.canManageStaffRoles ?? permissions.CanManageStaffRoles),
-    },
-  };
-};
-
-export const fetchStaffReports = async (status = 'open', take = 50) => {
-  const qs = new URLSearchParams({ take: String(take) });
-  if (status) qs.set('status', status);
-  const result = await handleApiRequest<Record<string, unknown>[]>(`${apiLocal()}/api/staff/reports?${qs}`, {
-    headers: authHeaders(),
-  });
-
-  if (!result.success || !result.data) {
-    return { success: false as const, message: result.message };
-  }
-
-  const rows = Array.isArray(result.data) ? result.data : [];
-  return { success: true as const, reports: rows.map(normalizeReport) };
-};
-
-export const updateStaffReport = async (
-  id: number,
-  payload: {
-    status?: ReportStatus;
-    resolutionNote?: string;
-    assignToMe?: boolean;
-    sanction?: {
-      targetUserId: number;
-      type: string;
-      reason: string;
-      durationMinutes?: number | null;
-    };
-  }
-) => {
-  const result = await handleApiRequest<Record<string, unknown>>(`${apiLocal()}/api/staff/reports/${id}`, {
-    method: 'PUT',
     headers: authHeaders(),
     body: JSON.stringify(payload),
   });

@@ -43,9 +43,16 @@ export const StyledTitleH3 = styled('h3')(() => ({
 }));
 
 export const StyledTitleModal = styled('h3')(() => ({
-  fontSize: '28px',
-  fontWeight: 'bold',
-  padding: '20px 16px',
+  fontSize: '22px',
+  fontWeight: 700,
+  lineHeight: 1.25,
+  padding: '2px 0 0',
+  margin: 0,
+  minWidth: 0,
+  flex: 1,
+  '@media (max-width: 768px)': {
+    fontSize: '20px',
+  },
 }));
 
 export const StyledNameComponents = styled('h4')(() => ({
@@ -139,6 +146,7 @@ export const StyledTextFieldRegular = styled(TextField)(() => ({
 }));
 
 export const StyledTextFieldOutlined = styled(OutlinedInput)(() => ({
+  width: '100%',
   // Change label color
   '& .MuiInputLabel-root': {
     color: 'var(--input-border)',

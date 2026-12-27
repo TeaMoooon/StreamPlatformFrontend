@@ -17,6 +17,7 @@ type Props = {
   heading: string;
   showSafety: boolean;
   showTickets: boolean;
+  ticketId?: number;
 };
 
 const PAGE = 10;
@@ -264,7 +265,7 @@ const HistoryBlock = ({
   );
 };
 
-export const StaffPersonBrief = ({ userId, heading, showSafety, showTickets }: Props) => {
+export const StaffPersonBrief = ({ userId, heading, showSafety, showTickets, ticketId }: Props) => {
   const [user, setUser] = useState<StaffUserDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -279,7 +280,7 @@ export const StaffPersonBrief = ({ userId, heading, showSafety, showTickets }: P
     setSecurityActionFilter('');
     setError('');
     (async () => {
-      const card = await fetchStaffUser(userId);
+      const card = await fetchStaffUser(userId, ticketId);
       if (cancelled) return;
       if (!card.success) setError(card.message || 'Не удалось открыть карточку');
       else setUser(card.user);
@@ -288,7 +289,7 @@ export const StaffPersonBrief = ({ userId, heading, showSafety, showTickets }: P
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, ticketId]);
 
   return (
     <Box
@@ -312,6 +313,18 @@ export const StaffPersonBrief = ({ userId, heading, showSafety, showTickets }: P
           </Typography>
           {user.email && <Typography sx={line}>Почта: {user.email}</Typography>}
           <Typography sx={line}>Действующих наказаний: {user.activeSanctionCount}</Typography>
+          {ticketId != null &&
+            user.activeSanctions.map((sanction) => (
+              <Box key={sanction.id} sx={{ pl: 1.25, borderLeft: '2px solid rgba(255,183,77,0.7)', minWidth: 0 }}>
+                <Typography sx={{ ...line, overflowWrap: 'anywhere' }}>{sanctionType(sanction.type)}</Typography>
+                <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', overflowWrap: 'anywhere' }}>
+                  {sanction.reason || 'Причина не указана'}
+                </Typography>
+                <Typography sx={{ fontSize: 11, color: 'rgba(255,255,255,0.38)' }}>
+                  {sanction.expiresAt ? `до ${new Date(sanction.expiresAt).toLocaleString()}` : 'бессрочно'}
+                </Typography>
+              </Box>
+            ))}
         </Box>
       ) : null}
       {error && <Typography sx={{ color: '#ff8a8a', fontSize: 12, mt: 0.75 }}>{error}</Typography>}

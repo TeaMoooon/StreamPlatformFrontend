@@ -66,7 +66,7 @@ const normalizeMessage = (raw: Record<string, unknown>): SupportTicketMessage =>
   createdAt: String(raw.createdAt ?? raw.CreatedAt ?? ''),
 });
 
-const normalizeTicket = (raw: Record<string, unknown>): SupportTicket => {
+export const normalizeTicket = (raw: Record<string, unknown>): SupportTicket => {
   const messagesRaw = (raw.messages ?? raw.Messages ?? []) as Record<string, unknown>[];
   const attachmentsRaw = (raw.attachments ?? raw.Attachments ?? []) as Record<string, unknown>[];
   return {
@@ -107,13 +107,10 @@ export const uploadTicketAttachments = async (ticketId: number, files: File[]) =
   return { success: true as const };
 };
 
-export const openTicketAttachment = async (scope: 'mine' | 'staff', ticketId: number, attachmentId: number) => {
-  const root = scope === 'staff' ? '/api/staff/tickets' : '/api/support/tickets';
-  const response = await apiFetch(`${apiLocal()}${root}/${ticketId}/attachments/${attachmentId}`);
+export const fetchTicketAttachmentBlob = async (ticketId: number, attachmentId: number) => {
+  const response = await apiFetch(`${apiLocal()}/api/support/tickets/${ticketId}/attachments/${attachmentId}`);
   if (!response.ok) throw new Error('Файл не открылся');
-  const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank', 'noopener');
+  return response.blob();
 };
 
 export const fetchMyTickets = async () => {
@@ -143,62 +140,4 @@ export const replyMyTicket = async (id: number, message: string) => {
   });
   if (!result.success || !result.data) return { success: false as const, message: result.message };
   return { success: true as const, ticket: normalizeTicket(result.data) };
-};
-
-export const fetchStaffTickets = async (status = 'open', take = 50) => {
-  const qs = new URLSearchParams({ take: String(take) });
-  if (status) qs.set('status', status);
-  const result = await handleApiRequest<Record<string, unknown>[]>(`${apiLocal()}/api/staff/tickets?${qs}`, {
-    headers: authHeaders(),
-  });
-  if (!result.success || !result.data) return { success: false as const, message: result.message };
-  const rows = Array.isArray(result.data) ? result.data : [];
-  return { success: true as const, tickets: rows.map(normalizeTicket) };
-};
-
-export const replyStaffTicket = async (id: number, message: string) => {
-  const result = await handleApiRequest<Record<string, unknown>>(`${apiLocal()}/api/staff/tickets/${id}/messages`, {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify({ message }),
-  });
-  if (!result.success || !result.data) return { success: false as const, message: result.message };
-  return { success: true as const, ticket: normalizeTicket(result.data) };
-};
-
-export const updateStaffTicket = async (
-  id: number,
-  payload: {
-    status?: TicketStatus;
-    assignToMe?: boolean;
-    escalateToReport?: boolean;
-    escalateReason?: string;
-    escalateDetails?: string;
-    /** Accused user id — required for escalate; must not be the ticket author. */
-    escalateTargetUserId?: number;
-  }
-) => {
-  const result = await handleApiRequest<Record<string, unknown>>(`${apiLocal()}/api/staff/tickets/${id}`, {
-    method: 'PUT',
-    headers: authHeaders(),
-    body: JSON.stringify(payload),
-  });
-  if (!result.success || !result.data) return { success: false as const, message: result.message };
-  return { success: true as const, ticket: normalizeTicket(result.data) };
-};
-
-export const resetTicketStreamKey = async (id: number) => {
-  const result = await handleApiRequest<{ message?: string; ticket?: Record<string, unknown> }>(
-    `${apiLocal()}/api/staff/tickets/${id}/reset-stream-key`,
-    {
-      method: 'POST',
-      headers: authHeaders(),
-    }
-  );
-  if (!result.success) return { success: false as const, message: result.message };
-  return {
-    success: true as const,
-    message: result.data?.message || 'Ключ сброшен',
-    ticket: result.data?.ticket ? normalizeTicket(result.data.ticket) : null,
-  };
 };

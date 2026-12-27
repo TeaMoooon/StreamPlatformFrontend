@@ -85,6 +85,8 @@ export const StyledMenu = forwardRef<HTMLDivElement, MenuProps>(function StyledM
               pointerEvents: 'auto',
               backgroundColor: 'var(--background-header-menu)',
               backdropFilter: 'blur(10px)',
+              maxWidth: 'calc(100vw - 16px)',
+              maxHeight: 'calc(100dvh - 80px)',
             },
             ...(paperSlot.sx == null ? [] : Array.isArray(paperSlot.sx) ? paperSlot.sx : [paperSlot.sx]),
           ],

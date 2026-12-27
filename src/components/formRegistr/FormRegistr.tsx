@@ -114,9 +114,7 @@ export const FormAuth = ({
       autoComplete="on"
     >
       {({ values, handleChange, handleBlur, touched, errors }) => (
-        <Form
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '20px', width: '100%' }}
-        >
+        <Form style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '14px', width: '100%' }}>
           <StyledTextFieldRegular
             onChange={handleChange}
             onBlur={handleBlur}
@@ -150,7 +148,7 @@ export const FormAuth = ({
               onChange={handleChange}
               onBlur={handleBlur}
               value={values.password}
-              sx={{ borderRadius: '50px' }}
+              sx={{ borderRadius: '12px', width: '100%' }}
               id="outlined-adornment-password"
               autoComplete="new-password"
               type={showPassword ? 'text' : 'password'}
@@ -180,7 +178,7 @@ export const FormAuth = ({
               onChange={handleChange}
               onBlur={handleBlur}
               value={values.confirmPassword}
-              sx={{ borderRadius: '50px' }}
+              sx={{ borderRadius: '12px', width: '100%' }}
               id="outlined-adornment-confirm-password"
               autoComplete="new-password"
               type={showConfirmPassword ? 'text' : 'password'}
@@ -207,8 +205,16 @@ export const FormAuth = ({
           <FormControlLabel
             sx={{
               fontSize: '12px',
+              alignItems: 'flex-start',
+              mr: 0,
+              ml: 0,
+              width: '100%',
               '.MuiCheckbox-root': {
                 color: 'white',
+                pt: '2px',
+              },
+              '.MuiFormControlLabel-label': {
+                minWidth: 0,
               },
             }}
             required

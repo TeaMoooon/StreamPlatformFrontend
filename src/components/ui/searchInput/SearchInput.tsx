@@ -266,7 +266,7 @@ export const SearchInput = ({ width, height }: Props) => {
               </Box>
             )}
 
-            <Box sx={{ maxHeight: 360, overflow: 'auto', p: 0.75 }}>
+            <Box sx={{ maxHeight: 'min(360px, calc(100dvh - 96px))', overflow: 'auto', p: 0.75 }}>
               {showHistory && (
                 <Box sx={{ mb: hasQuery ? 0.5 : 0 }}>
                   <Box

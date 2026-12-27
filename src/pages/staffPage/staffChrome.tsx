@@ -8,6 +8,8 @@ type StaffChromeValue = {
   mode: StaffLayoutMode;
   actorUserId: number;
   actorRole: string;
+  canSeeOthersTickets: boolean;
+  canSeeOthersSafetyCases: boolean;
 };
 
 const StaffChromeContext = createContext<StaffChromeValue>({
@@ -15,6 +17,8 @@ const StaffChromeContext = createContext<StaffChromeValue>({
   mode: 'wide',
   actorUserId: 0,
   actorRole: '',
+  canSeeOthersTickets: false,
+  canSeeOthersSafetyCases: false,
 });
 
 export const StaffChromeProvider = StaffChromeContext.Provider;
@@ -64,7 +68,10 @@ export const StaffSplit = ({ toolbar, list, detail, detailOpen, onBack }: StaffS
         height: '100%',
         minHeight: 0,
         display: 'grid',
-        gridTemplateColumns: overlay ? '1fr' : `minmax(280px, 1fr) ${detailWidth}`,
+        minWidth: 0,
+        maxWidth: '100%',
+        overflowX: 'hidden',
+        gridTemplateColumns: overlay ? 'minmax(0, 1fr)' : `minmax(0, 1fr) ${detailWidth}`,
       }}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>

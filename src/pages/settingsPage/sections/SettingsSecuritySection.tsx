@@ -134,6 +134,10 @@ const dialogPaperSx = {
   bgcolor: 'rgba(18,16,32,0.98)',
   border: '1px solid rgba(255,255,255,0.1)',
   color: '#fff',
+  m: { xs: '12px', sm: 4 },
+  width: { xs: 'calc(100% - 24px)', sm: undefined },
+  maxWidth: { xs: 'calc(100vw - 24px)', sm: undefined },
+  maxHeight: 'calc(100dvh - 24px)',
 };
 
 const changeEmailSchema = Yup.object({
@@ -430,7 +434,16 @@ export const SettingsSecuritySection = () => {
         >
           {({ values, handleChange, handleBlur, touched, errors, isSubmitting, resetForm }) => (
             <Form>
-              <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+              <DialogContent
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 2,
+                  pt: 1,
+                  overflowY: 'auto',
+                  WebkitOverflowScrolling: 'touch',
+                }}
+              >
                 <TextField
                   fullWidth
                   label="Текущая почта"
@@ -500,7 +513,16 @@ export const SettingsSecuritySection = () => {
         >
           {({ values, handleChange, handleBlur, touched, errors, isSubmitting, resetForm }) => (
             <Form>
-              <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+              <DialogContent
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 2,
+                  pt: 1,
+                  overflowY: 'auto',
+                  WebkitOverflowScrolling: 'touch',
+                }}
+              >
                 <TextField
                   fullWidth
                   name="currentPassword"

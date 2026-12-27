@@ -281,8 +281,9 @@ export const fetchStaffSecurityHistory = (userId: number, take = 10, beforeId?: 
     action ? { action } : undefined
   );
 
-export const fetchStaffUser = async (id: number) => {
-  const result = await handleApiRequest<Record<string, unknown>>(`${apiLocal()}/api/staff/users/${id}`, {
+export const fetchStaffUser = async (id: number, ticketId?: number) => {
+  const qs = ticketId && ticketId > 0 ? `?ticketId=${ticketId}` : '';
+  const result = await handleApiRequest<Record<string, unknown>>(`${apiLocal()}/api/staff/users/${id}${qs}`, {
     headers: authHeaders(),
   });
   if (!result.success || !result.data) {
@@ -375,6 +376,50 @@ export const isStaffQueueStale = (isoDate: string, status: string, openStatuses:
   const ts = Date.parse(isoDate);
   if (Number.isNaN(ts)) return false;
   return Date.now() - ts > STAFF_STALE_HOURS * 60 * 60 * 1000;
+};
+
+export type StaffColleague = {
+  id: number;
+  nickname: string;
+  role: string;
+};
+
+export type StaffQueueListParams = {
+  status?: string;
+  take?: number;
+  from?: string;
+  to?: string;
+  assigneeUserId?: number;
+  user?: string;
+};
+
+export const staffQueueSearch = (params: StaffQueueListParams = {}) => {
+  const qs = new URLSearchParams({ take: String(params.take ?? 50) });
+  qs.set('status', params.status || 'open');
+  if (params.from) qs.set('from', params.from);
+  if (params.to) qs.set('to', params.to);
+  if (params.assigneeUserId) qs.set('assigneeUserId', String(params.assigneeUserId));
+  if (params.user) qs.set('user', params.user);
+  return qs;
+};
+
+export const fetchStaffColleagues = async (queue: 'tickets' | 'reports' | 'appeals') => {
+  const qs = new URLSearchParams({ queue });
+  const result = await handleApiRequest<Record<string, unknown>[]>(`${apiLocal()}/api/staff/colleagues?${qs}`, {
+    headers: authHeaders(),
+  });
+  if (!result.success || !result.data) {
+    return { success: false as const, message: result.message };
+  }
+  const rows = Array.isArray(result.data) ? result.data : [];
+  return {
+    success: true as const,
+    colleagues: rows.map((row) => ({
+      id: Number(row.id ?? row.Id ?? 0),
+      nickname: String(row.nickname ?? row.Nickname ?? ''),
+      role: String(row.role ?? row.Role ?? ''),
+    })),
+  };
 };
 
 export const auditActionLabel = (action: string) => {

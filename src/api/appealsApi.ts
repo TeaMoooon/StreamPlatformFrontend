@@ -25,22 +25,11 @@ export type PlatformAppeal = {
   message: string;
   status: string;
   staffNote?: string | null;
+  reviewedByUserId?: number | null;
   reviewedByNickname?: string | null;
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string | null;
-};
-
-export type StaffQueueStats = {
-  reportsNew: number;
-  reportsInProgress: number;
-  ticketsOpen: number;
-  ticketsInProgress: number;
-  ticketsWaitingUser: number;
-  appealsOpen: number;
-  activeSanctions: number;
-  staleReports: number;
-  staleTickets: number;
 };
 
 const normalizeSanction = (raw: Record<string, unknown>): MySanction => ({
@@ -52,7 +41,7 @@ const normalizeSanction = (raw: Record<string, unknown>): MySanction => ({
   expiresAt: (raw.expiresAt ?? raw.ExpiresAt ?? null) as string | null,
 });
 
-const normalizeAppeal = (raw: Record<string, unknown>): PlatformAppeal => ({
+export const normalizeAppeal = (raw: Record<string, unknown>): PlatformAppeal => ({
   id: Number(raw.id ?? raw.Id ?? 0),
   sanctionId: Number(raw.sanctionId ?? raw.SanctionId ?? 0),
   sanctionType: String(raw.sanctionType ?? raw.SanctionType ?? ''),
@@ -64,22 +53,11 @@ const normalizeAppeal = (raw: Record<string, unknown>): PlatformAppeal => ({
   message: String(raw.message ?? raw.Message ?? ''),
   status: String(raw.status ?? raw.Status ?? ''),
   staffNote: (raw.staffNote ?? raw.StaffNote ?? null) as string | null,
+  reviewedByUserId: (raw.reviewedByUserId ?? raw.ReviewedByUserId ?? null) as number | null,
   reviewedByNickname: (raw.reviewedByNickname ?? raw.ReviewedByNickname ?? null) as string | null,
   createdAt: String(raw.createdAt ?? raw.CreatedAt ?? ''),
   updatedAt: String(raw.updatedAt ?? raw.UpdatedAt ?? ''),
   resolvedAt: (raw.resolvedAt ?? raw.ResolvedAt ?? null) as string | null,
-});
-
-const normalizeStats = (raw: Record<string, unknown>): StaffQueueStats => ({
-  reportsNew: Number(raw.reportsNew ?? raw.ReportsNew ?? 0),
-  reportsInProgress: Number(raw.reportsInProgress ?? raw.ReportsInProgress ?? 0),
-  ticketsOpen: Number(raw.ticketsOpen ?? raw.TicketsOpen ?? 0),
-  ticketsInProgress: Number(raw.ticketsInProgress ?? raw.TicketsInProgress ?? 0),
-  ticketsWaitingUser: Number(raw.ticketsWaitingUser ?? raw.TicketsWaitingUser ?? 0),
-  appealsOpen: Number(raw.appealsOpen ?? raw.AppealsOpen ?? 0),
-  activeSanctions: Number(raw.activeSanctions ?? raw.ActiveSanctions ?? 0),
-  staleReports: Number(raw.staleReports ?? raw.StaleReports ?? 0),
-  staleTickets: Number(raw.staleTickets ?? raw.StaleTickets ?? 0),
 });
 
 export const fetchMySanctions = async (activeOnly = false) => {
@@ -115,44 +93,6 @@ export const createMyAppeal = async (sanctionId: number, message: string) => {
     return { success: false as const, message: result.message };
   }
   return { success: true as const, appeal: normalizeAppeal(result.data) };
-};
-
-export const fetchStaffAppeals = async (status = 'open', take = 50) => {
-  const qs = new URLSearchParams({ take: String(take) });
-  if (status) qs.set('status', status);
-  const result = await handleApiRequest<Record<string, unknown>[]>(`${apiLocal()}/api/staff/appeals?${qs}`, {
-    headers: authHeaders(),
-  });
-  if (!result.success || !result.data) {
-    return { success: false as const, message: result.message };
-  }
-  const rows = Array.isArray(result.data) ? result.data : [];
-  return { success: true as const, appeals: rows.map(normalizeAppeal) };
-};
-
-export const updateStaffAppeal = async (
-  id: number,
-  payload: { status?: string; staffNote?: string; revokeSanction?: boolean }
-) => {
-  const result = await handleApiRequest<Record<string, unknown>>(`${apiLocal()}/api/staff/appeals/${id}`, {
-    method: 'PUT',
-    headers: authHeaders(),
-    body: JSON.stringify(payload),
-  });
-  if (!result.success || !result.data) {
-    return { success: false as const, message: result.message };
-  }
-  return { success: true as const, appeal: normalizeAppeal(result.data) };
-};
-
-export const fetchStaffStats = async () => {
-  const result = await handleApiRequest<Record<string, unknown>>(`${apiLocal()}/api/staff/stats`, {
-    headers: authHeaders(),
-  });
-  if (!result.success || !result.data) {
-    return { success: false as const, message: result.message };
-  }
-  return { success: true as const, stats: normalizeStats(result.data) };
 };
 
 export const sanctionTypeLabel = (type: string) => {

@@ -1,15 +1,15 @@
 import { memo, useState, useEffect } from 'react';
-// context
-// import { useHeaderModal } from '../../context/HeaderModalContext';
 // components
 import { FormLogin } from '../formLogin/FormLogin';
 import { FormAuth } from '../formRegistr/FormRegistr';
 import { TabsComponent } from '../ui/tabs/TabsComponent';
 // mui
 import Modal from '@mui/material/Modal';
+import IconButton from '@mui/material/IconButton';
+import CloseIcon from '@mui/icons-material/Close';
 // style
 import { StyledTitleModal } from '../StylesComponents';
-import { StyleModalContent } from './StyledModal';
+import { StyleModalBody, StyleModalContent, StyleModalHeader } from './StyledModal';
 
 export const ModalComponent = memo(
   ({
@@ -46,19 +46,37 @@ export const ModalComponent = memo(
         }}
       >
         <StyleModalContent>
-          <StyledTitleModal>{title}</StyledTitleModal>
+          <StyleModalHeader>
+            <StyledTitleModal id="modal-modal-title">{title}</StyledTitleModal>
+            <IconButton
+              aria-label="Закрыть"
+              onClick={handleClose}
+              size="small"
+              sx={{
+                color: 'rgba(255,255,255,0.7)',
+                mt: '-2px',
+                mr: '-4px',
+                flexShrink: 0,
+                '&:hover': { color: '#fff', bgcolor: 'rgba(255,255,255,0.06)' },
+              }}
+            >
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </StyleModalHeader>
           {message !== null && message}
           {/* key remounts tabs so initialTab applies each open */}
           {open && (
-            <TabsComponent
-              key={initialTab}
-              initialTab={initialTab}
-              propsChild={[
-                <FormLogin handleClose={handleClose} setMessage={setMessage} />,
-                <FormAuth handleClose={handleClose} setMessage={setMessage} />,
-              ]}
-              propTabsTitle={['Вход', 'Регистрация']}
-            />
+            <StyleModalBody id="modal-modal-description">
+              <TabsComponent
+                key={initialTab}
+                initialTab={initialTab}
+                propsChild={[
+                  <FormLogin handleClose={handleClose} setMessage={setMessage} />,
+                  <FormAuth handleClose={handleClose} setMessage={setMessage} />,
+                ]}
+                propTabsTitle={['Вход', 'Регистрация']}
+              />
+            </StyleModalBody>
           )}
         </StyleModalContent>
       </Modal>

@@ -301,6 +301,10 @@ export const ReportDialog = ({
           borderRadius: 3,
           color: '#fff',
           overflow: 'hidden',
+          m: { xs: '12px', sm: 4 },
+          width: { xs: 'calc(100% - 24px)', sm: undefined },
+          maxWidth: { xs: 'calc(100vw - 24px)', sm: undefined },
+          maxHeight: 'calc(100dvh - 24px)',
         },
       }}
     >
@@ -357,7 +361,16 @@ export const ReportDialog = ({
       </DialogTitle>
 
       <Box component="form" onSubmit={handleSubmit}>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, pt: 0.5 }}>
+        <DialogContent
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.75,
+            pt: 0.5,
+            overflowY: 'auto',
+            WebkitOverflowScrolling: 'touch',
+          }}
+        >
           {contextLines.length > 0 && step !== 'done' && step !== 'target' && (
             <Box
               sx={{

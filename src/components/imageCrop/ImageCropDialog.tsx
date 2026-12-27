@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Slider, Typography } from '@mui/material';
 import Cropper, { Area } from 'react-easy-crop';
 import { CROP_ASPECT, getCroppedImageFile, ImageCropAspect } from '../../utils/cropImage';
+import { responsiveDialogContentSx, responsiveDialogPaperSx } from '../modal/responsiveDialog';
 
 type ImageCropDialogProps = {
   open: boolean;
@@ -65,11 +66,12 @@ export const ImageCropDialog = ({
           color: '#fff',
           border: '1px solid rgba(255,255,255,0.1)',
           borderRadius: 2,
+          ...responsiveDialogPaperSx,
         },
       }}
     >
       <DialogTitle sx={{ fontSize: 18, fontWeight: 700, pb: 1 }}>{title}</DialogTitle>
-      <DialogContent sx={{ pt: 1 }}>
+      <DialogContent sx={{ pt: 1, ...responsiveDialogContentSx }}>
         <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', mb: 1.5 }}>
           Перетащите фото и измените масштаб, чтобы выбрать, что попадёт в кадр.
         </Typography>
@@ -77,7 +79,7 @@ export const ImageCropDialog = ({
           sx={{
             position: 'relative',
             width: '100%',
-            height: 320,
+            height: { xs: 'min(320px, 42dvh)', sm: 320 },
             bgcolor: '#0c0a14',
             borderRadius: 1.5,
             overflow: 'hidden',

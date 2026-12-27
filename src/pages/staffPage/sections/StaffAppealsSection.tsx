@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Box, Button, Chip, CircularProgress, TextField, Typography } from '@mui/material';
-import {
-  PlatformAppeal,
-  appealStatusLabel,
-  fetchStaffAppeals,
-  sanctionTypeLabel,
-  updateStaffAppeal,
-} from '../../../api/appealsApi';
+import { PlatformAppeal, appealStatusLabel, sanctionTypeLabel } from '../../../api/appealsApi';
+import { fetchStaffAppeals, updateStaffAppeal } from '../../../api/staffAppealsApi';
 import { isStaffQueueStale } from '../../../api/staffApi';
-import { matchesStaffQuery } from '../staff.constants';
+import { matchesAssignee, matchesStaffQuery } from '../staff.constants';
 import { useStaffChrome } from '../staffChrome';
+import { StaffQueueFilters, emptyStaffQueueFilters, staffQueueDayEnd, staffQueueDayStart } from '../StaffQueueFilters';
 
 const OPEN_STATUSES = ['open', 'in_review'];
 
@@ -34,12 +30,12 @@ const STATUS_FILTERS = [
   { value: 'in_review', label: 'На рассмотрении' },
   { value: 'approved', label: 'Одобренные' },
   { value: 'rejected', label: 'Отклонённые' },
-  { value: '', label: 'Все' },
+  { value: 'all', label: 'Все' },
 ];
 
 export const StaffAppealsSection = () => {
-  const { query } = useStaffChrome();
-  const [status, setStatus] = useState('open');
+  const { query, actorUserId, canSeeOthersSafetyCases } = useStaffChrome();
+  const [filters, setFilters] = useState(emptyStaffQueueFilters());
   const [appeals, setAppeals] = useState<PlatformAppeal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +46,14 @@ export const StaffAppealsSection = () => {
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-    const result = await fetchStaffAppeals(status, 100);
+    const result = await fetchStaffAppeals({
+      status: filters.status,
+      take: 100,
+      from: staffQueueDayStart(filters.from),
+      to: staffQueueDayEnd(filters.to),
+      assigneeUserId: filters.assigneeUserId ? Number(filters.assigneeUserId) : undefined,
+      user: filters.user.trim() || undefined,
+    });
     setIsLoading(false);
     if (!result.success) {
       setError(result.message || 'Ошибка загрузки');
@@ -58,7 +61,7 @@ export const StaffAppealsSection = () => {
       return;
     }
     setAppeals(result.appeals);
-  }, [status]);
+  }, [filters]);
 
   useEffect(() => {
     void load();
@@ -95,21 +98,13 @@ export const StaffAppealsSection = () => {
         </Typography>
       </Box>
 
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-        {STATUS_FILTERS.map((item) => (
-          <Chip
-            key={item.value || 'all'}
-            label={item.label}
-            onClick={() => setStatus(item.value)}
-            size="small"
-            sx={{
-              bgcolor: status === item.value ? 'rgba(142,123,255,0.25)' : 'rgba(255,255,255,0.06)',
-              color: '#fff',
-              border: status === item.value ? '1px solid rgba(142,123,255,0.45)' : '1px solid rgba(255,255,255,0.12)',
-            }}
-          />
-        ))}
-      </Box>
+      <StaffQueueFilters
+        statuses={STATUS_FILTERS}
+        value={filters}
+        onChange={setFilters}
+        canSeeOthers={canSeeOthersSafetyCases}
+        queue="appeals"
+      />
 
       {error && <Typography sx={{ color: '#ff8a8a', fontSize: 14 }}>{error}</Typography>}
       {actionError && <Typography sx={{ color: '#ff8a8a', fontSize: 14 }}>{actionError}</Typography>}
@@ -120,15 +115,20 @@ export const StaffAppealsSection = () => {
         </Box>
       ) : (
         appeals
-          .filter((appeal) =>
-            matchesStaffQuery(
-              query,
-              `${appeal.id} ${appeal.userNickname || ''} ${appeal.message} ${appeal.sanctionReason}`
-            )
+          .filter(
+            (appeal) =>
+              matchesAssignee(filters.assignee, appeal.reviewedByUserId, actorUserId) &&
+              matchesStaffQuery(
+                query,
+                `${appeal.id} ${appeal.userNickname || ''} ${appeal.message} ${appeal.sanctionReason}`
+              )
           )
           .map((appeal) => {
             const stale = isStaffQueueStale(appeal.updatedAt || appeal.createdAt, appeal.status, OPEN_STATUSES);
             const open = OPEN_STATUSES.includes(appeal.status);
+            const takenByMe = appeal.reviewedByUserId === actorUserId;
+            const canWork =
+              takenByMe || (canSeeOthersSafetyCases && appeal.reviewedByUserId != null && appeal.reviewedByUserId > 0);
             return (
               <Box
                 key={appeal.id}
@@ -168,6 +168,11 @@ export const StaffAppealsSection = () => {
 
                 {open && (
                   <>
+                    {!canWork && (
+                      <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.55)' }}>
+                        Просмотр не берёт апелляцию в работу. Нажмите «Взять на проверку».
+                      </Typography>
+                    )}
                     <TextField
                       size="small"
                       label="Ответ пользователю"
@@ -175,15 +180,15 @@ export const StaffAppealsSection = () => {
                       onChange={(e) => setNotes((prev) => ({ ...prev, [appeal.id]: e.target.value.slice(0, 500) }))}
                       sx={fieldSx}
                       fullWidth
+                      disabled={!canWork}
                     />
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                       <Button
                         size="small"
-                        disabled={busyId === appeal.id}
+                        disabled={busyId === appeal.id || takenByMe}
                         onClick={() =>
                           run(appeal.id, {
                             status: 'in_review',
-                            staffNote: notes[appeal.id] || undefined,
                           })
                         }
                         sx={{ textTransform: 'none', color: '#fff' }}
@@ -192,7 +197,7 @@ export const StaffAppealsSection = () => {
                       </Button>
                       <Button
                         size="small"
-                        disabled={busyId === appeal.id}
+                        disabled={busyId === appeal.id || !canWork}
                         onClick={() =>
                           run(appeal.id, {
                             status: 'approved',
@@ -207,7 +212,7 @@ export const StaffAppealsSection = () => {
                       </Button>
                       <Button
                         size="small"
-                        disabled={busyId === appeal.id}
+                        disabled={busyId === appeal.id || !canWork}
                         onClick={() =>
                           run(appeal.id, {
                             status: 'rejected',

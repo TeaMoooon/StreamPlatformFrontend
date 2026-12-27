@@ -44,7 +44,9 @@
   "scripts": {
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "start": "react-scripts start",
-    "build": "react-scripts build",
+    "build": "REACT_APP_BUILD_TARGET=public BUILD_PATH=build react-scripts build",
+    "build:staff": "REACT_APP_BUILD_TARGET=staff PUBLIC_URL=/staff-assets BUILD_PATH=build-staff react-scripts build",
+    "build:all": "npm run build && npm run build:staff",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
     "prepare": "husky"

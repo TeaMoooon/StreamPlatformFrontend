@@ -2,14 +2,15 @@ import { styled, Tab, Tabs } from '@mui/material';
 
 // Tabs
 export const StyledTabs = styled(Tabs)(() => ({
-  display: 'inline-flex',
+  display: 'flex',
   justifyContent: 'center',
   width: '100%',
-  margin: '0 auto',
+  margin: 0,
   padding: '4px',
   borderBottom: 'none',
   borderRadius: '12px',
   background: 'var(--background-tabs)',
+  minHeight: 40,
   scrollbarWidth: 'thin',
   '& .MuiTabs-list': {
     overflowX: 'auto',
@@ -21,22 +22,17 @@ export const StyledTabs = styled(Tabs)(() => ({
     borderRadius: '5px',
   },
   '&.MuiTabs-root': {
-    width: 'auto',
+    width: '100%',
   },
   '& .MuiTabs-indicator': {
     display: 'none',
   },
-
   '& .MuiTabs-flexContainer': {
-    gap: '10px',
+    gap: '6px',
+    width: '100%',
   },
-  '@media (max-width: 768px)': {
-    width: '100% !important',
-    overflowX: 'auto',
-    '& .MuiTabs-scroller': {
-      overflowX: 'auto !important',
-      '&::-webkit-scrollbar': { display: 'none' },
-    },
+  '& .MuiTabs-scroller': {
+    width: '100%',
   },
 }));
 
@@ -46,7 +42,8 @@ export const StyledTab = styled(Tab)(() => ({
   fontWeight: 500,
   color: 'var(--color-link)',
   minHeight: 36,
-  minWidth: 90,
+  minWidth: 0,
+  flex: 1,
   borderRadius: '10px',
   transition: 'all 0.25s ease',
   background: 'transparent',

@@ -1,28 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Button, Chip, CircularProgress, MenuItem, TextField, Typography } from '@mui/material';
-import { PlatformReport, fetchStaffReports, updateStaffReport } from '../../../api/reportsApi';
+import { PlatformReport } from '../../../api/reportsApi';
+import { fetchStaffReports, updateStaffReport } from '../../../api/staffReportsApi';
 import {
   SANCTION_DURATION_OPTIONS,
   SANCTION_TYPE_OPTIONS,
   STAFF_STALE_HOURS,
   isStaffQueueStale,
 } from '../../../api/staffApi';
-import {
-  STAFF_ASSIGNEE_FILTERS,
-  StaffAssigneeFilter,
-  canIssueSevereSanction,
-  matchesAssignee,
-  matchesStaffQuery,
-} from '../staff.constants';
-import {
-  StaffSplit,
-  staffDangerButtonSx,
-  staffFieldSx,
-  staffRowSx,
-  staffSegmentSx,
-  useStaffChrome,
-} from '../staffChrome';
+import { canIssueSevereSanction, matchesAssignee, matchesStaffQuery } from '../staff.constants';
+import { StaffQueueFilters, emptyStaffQueueFilters, staffQueueDayEnd, staffQueueDayStart } from '../StaffQueueFilters';
+import { StaffSplit, staffDangerButtonSx, staffFieldSx, staffRowSx, useStaffChrome } from '../staffChrome';
 import { StaffPersonBrief } from '../StaffPersonBrief';
 
 const OPEN_STATUSES = ['new', 'in_progress'];
@@ -33,7 +22,7 @@ const STATUS_FILTERS = [
   { value: 'open', label: 'Открытые' },
   { value: 'resolved', label: 'Закрытые' },
   { value: 'rejected', label: 'Отклонённые' },
-  { value: '', label: 'Все' },
+  { value: 'all', label: 'Все' },
 ];
 
 const statusLabelRu = (status: string) => {
@@ -87,9 +76,8 @@ const sanctionActionLabel = (type: string, minutes: number | null) => {
 };
 
 export const StaffReportsSection = () => {
-  const { query, mode, actorUserId, actorRole } = useStaffChrome();
-  const [status, setStatus] = useState('open');
-  const [assigneeFilter, setAssigneeFilter] = useState<StaffAssigneeFilter>('all');
+  const { query, mode, actorUserId, actorRole, canSeeOthersSafetyCases } = useStaffChrome();
+  const [filters, setFilters] = useState(emptyStaffQueueFilters());
   const [reports, setReports] = useState<PlatformReport[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +92,14 @@ export const StaffReportsSection = () => {
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-    const result = await fetchStaffReports(status, 100);
+    const result = await fetchStaffReports({
+      status: filters.status,
+      take: 100,
+      from: staffQueueDayStart(filters.from),
+      to: staffQueueDayEnd(filters.to),
+      assigneeUserId: filters.assigneeUserId ? Number(filters.assigneeUserId) : undefined,
+      user: filters.user.trim() || undefined,
+    });
     setIsLoading(false);
     if (!result.success) {
       setError(result.message);
@@ -112,7 +107,7 @@ export const StaffReportsSection = () => {
       return;
     }
     setReports(result.reports);
-  }, [status]);
+  }, [filters]);
 
   useEffect(() => {
     void load();
@@ -122,13 +117,13 @@ export const StaffReportsSection = () => {
     () =>
       reports.filter(
         (report) =>
-          matchesAssignee(assigneeFilter, report.assigneeUserId, actorUserId) &&
+          matchesAssignee(filters.assignee, report.assigneeUserId, actorUserId) &&
           matchesStaffQuery(
             query,
             `${report.id} ${report.targetNickname || ''} ${report.streamerNickname || ''} ${report.reason} ${report.details || ''} ${report.messageSnapshot || ''}`
           )
       ),
-    [reports, query, assigneeFilter, actorUserId]
+    [reports, query, filters.assignee, actorUserId]
   );
 
   useEffect(() => {
@@ -138,6 +133,11 @@ export const StaffReportsSection = () => {
   }, [visible, selectedId]);
 
   const selected = visible.find((report) => report.id === selectedId) || null;
+  const takenByMe = Boolean(selected && selected.assigneeUserId === actorUserId);
+  const canWorkSelected = Boolean(
+    selected &&
+      (takenByMe || (canSeeOthersSafetyCases && selected.assigneeUserId != null && selected.assigneeUserId > 0))
+  );
 
   const getSanctionType = (reportId: number) => sanctionTypes[reportId] || DEFAULT_SANCTION_TYPE;
   const getSanctionDuration = (reportId: number) =>
@@ -192,49 +192,15 @@ export const StaffReportsSection = () => {
               С кнопки «Пожаловаться». Дольше {STAFF_STALE_HOURS} ч отмечены.
             </Typography>
           </Box>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, alignItems: 'flex-end' }}>
-            <Box
-              sx={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                p: '3px',
-                borderRadius: '10px',
-                border: '1px solid rgba(255,255,255,0.08)',
-                background: 'rgba(255,255,255,0.03)',
-              }}
-            >
-              {STATUS_FILTERS.map((item) => (
-                <Box
-                  key={item.value || 'all'}
-                  component="button"
-                  onClick={() => setStatus(item.value)}
-                  sx={staffSegmentSx(status === item.value)}
-                >
-                  {item.label}
-                </Box>
-              ))}
-            </Box>
-            <Box
-              sx={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                p: '3px',
-                borderRadius: '10px',
-                border: '1px solid rgba(255,255,255,0.08)',
-                background: 'rgba(255,255,255,0.03)',
-              }}
-            >
-              {STAFF_ASSIGNEE_FILTERS.map((item) => (
-                <Box
-                  key={item.value}
-                  component="button"
-                  onClick={() => setAssigneeFilter(item.value)}
-                  sx={staffSegmentSx(assigneeFilter === item.value)}
-                >
-                  {item.label}
-                </Box>
-              ))}
-            </Box>
+          <Box sx={{ width: { xs: '100%', md: 420 }, maxWidth: '100%' }}>
+            <StaffQueueFilters
+              statuses={STATUS_FILTERS}
+              value={filters}
+              onChange={setFilters}
+              canSeeOthers={canSeeOthersSafetyCases}
+              queue="reports"
+              statusVariant="segments"
+            />
           </Box>
         </>
       }
@@ -394,6 +360,11 @@ export const StaffReportsSection = () => {
               )}
               {(selected.status === 'new' || selected.status === 'in_progress') && (
                 <>
+                  {!canWorkSelected && (
+                    <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.55)' }}>
+                      Просмотр не берёт жалобу в работу. Нажмите «В работу», затем можно закрыть кейс.
+                    </Typography>
+                  )}
                   <TextField
                     size="small"
                     label="Комментарий к решению"
@@ -403,6 +374,7 @@ export const StaffReportsSection = () => {
                     }
                     sx={staffFieldSx}
                     fullWidth
+                    disabled={!canWorkSelected}
                   />
                   <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                     <TextField
@@ -410,9 +382,9 @@ export const StaffReportsSection = () => {
                       size="small"
                       label="Наказание"
                       value={sanctionType}
-                      disabled={!selected.targetUserId}
+                      disabled={!selected.targetUserId || !canWorkSelected}
                       onChange={(event) => setSanctionTypes((prev) => ({ ...prev, [selected.id]: event.target.value }))}
-                      sx={{ ...staffFieldSx, minWidth: 180, flex: 1 }}
+                      sx={{ ...staffFieldSx, minWidth: 0, flex: '1 1 140px', width: '100%' }}
                     >
                       {typeOptions.map((option) => (
                         <MenuItem key={option.value} value={option.value}>
@@ -426,7 +398,7 @@ export const StaffReportsSection = () => {
                         size="small"
                         label="На сколько"
                         value={sanctionMinutes === null ? 'perm' : String(sanctionMinutes)}
-                        disabled={!selected.targetUserId}
+                        disabled={!selected.targetUserId || !canWorkSelected}
                         onChange={(event) => {
                           const value = event.target.value;
                           setSanctionDurations((prev) => ({
@@ -434,7 +406,7 @@ export const StaffReportsSection = () => {
                             [selected.id]: value === 'perm' ? null : Number(value),
                           }));
                         }}
-                        sx={{ ...staffFieldSx, minWidth: 120 }}
+                        sx={{ ...staffFieldSx, minWidth: 0, flex: '1 1 120px' }}
                       >
                         {durationOptions.map((option) => (
                           <MenuItem
@@ -461,12 +433,18 @@ export const StaffReportsSection = () => {
                 }}
               >
                 <Button
-                  disabled={busyId === selected.id || !selected.targetUserId}
+                  disabled={busyId === selected.id || takenByMe}
+                  onClick={() => runUpdate(selected.id, { status: 'in_progress', assignToMe: true })}
+                  sx={{ textTransform: 'none', color: '#fff' }}
+                >
+                  В работу
+                </Button>
+                <Button
+                  disabled={busyId === selected.id || !selected.targetUserId || !canWorkSelected}
                   onClick={() =>
                     runUpdate(selected.id, {
                       status: 'resolved',
                       resolutionNote: notes[selected.id] || sanctionActionLabel(sanctionType, sanctionMinutes),
-                      assignToMe: true,
                       sanction: selected.targetUserId
                         ? {
                             targetUserId: selected.targetUserId,
@@ -485,12 +463,11 @@ export const StaffReportsSection = () => {
                   {selected.targetUserId ? `Выдать: ${sanctionActionLabel(sanctionType, sanctionMinutes)}` : 'Нет цели'}
                 </Button>
                 <Button
-                  disabled={busyId === selected.id}
+                  disabled={busyId === selected.id || !canWorkSelected}
                   onClick={() =>
                     runUpdate(selected.id, {
                       status: 'rejected',
                       resolutionNote: notes[selected.id] || 'Отклонено',
-                      assignToMe: true,
                     })
                   }
                   sx={{ textTransform: 'none', color: '#ff8a8a' }}

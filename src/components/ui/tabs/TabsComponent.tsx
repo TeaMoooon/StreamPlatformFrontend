@@ -37,7 +37,7 @@ export const TabsComponent = ({ propsChild, propTabsTitle, initialTab = 0 }: ITa
   };
   return (
     <>
-      <StyledTabs value={value} onChange={handleChange} aria-label="tabs">
+      <StyledTabs value={value} onChange={handleChange} aria-label="tabs" variant="fullWidth">
         {propTabsTitle.map((title, index) => (
           <StyledTab label={title} {...a11yProps(index)} key={index} />
         ))}

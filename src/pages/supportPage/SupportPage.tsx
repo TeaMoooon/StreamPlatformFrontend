@@ -24,10 +24,10 @@ import {
   TicketCategory,
   createSupportTicket,
   fetchMyTickets,
-  openTicketAttachment,
   replyMyTicket,
   uploadTicketAttachments,
 } from '../../api/supportTicketsApi';
+import { TicketAttachments } from '../../components/ticketAttachments/TicketAttachments';
 import { settingsFieldSx } from '../settingsPage/settings.styles';
 
 const ARTICLES = [
@@ -391,23 +391,7 @@ export const SupportPage = appLayout(function SupportPage() {
                         </Box>
                       ))}
                     </Box>
-                    {active.attachments.length > 0 && (
-                      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                        {active.attachments.map((file) => (
-                          <Button
-                            key={file.id}
-                            onClick={() =>
-                              openTicketAttachment('mine', active.id, file.id).catch(() =>
-                                showAlert('Файл не открылся', 'error')
-                              )
-                            }
-                            sx={{ textTransform: 'none', color: '#cfc5ff' }}
-                          >
-                            {file.fileName}
-                          </Button>
-                        ))}
-                      </Box>
-                    )}
+                    <TicketAttachments ticketId={active.id} files={active.attachments} />
                     {active.status !== 'closed' && active.status !== 'resolved' && (
                       <>
                         <TextField

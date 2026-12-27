@@ -1,9 +1,9 @@
 import { FC, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { settingLayout } from '../../layout/SettingLayout';
-import { fetchStaffMe } from '../../api/reportsApi';
-import { StaffQueueStats, fetchStaffStats } from '../../api/appealsApi';
+import { fetchStaffMe } from '../../api/staffMeApi';
+import { StaffQueueStats, fetchStaffStats } from '../../api/staffAppealsApi';
 import { StaffReportsSection } from './sections/StaffReportsSection';
 import { StaffTicketsSection } from './sections/StaffTicketsSection';
 import { StaffAppealsSection } from './sections/StaffAppealsSection';
@@ -26,6 +26,8 @@ import { useNotificationHub } from '../../hooks/hubs/useNotificationHub';
 type StaffPermissions = StaffAccess & {
   canAccessStaffPanel: boolean;
   canManageStaffRoles: boolean;
+  canSeeOthersTickets: boolean;
+  canSeeOthersSafetyCases: boolean;
 };
 
 const useStaffLayout = (): StaffLayoutMode => {
@@ -118,6 +120,8 @@ const StaffWorkspace = () => {
     canModeratePlatform: false,
     canManageTickets: false,
     canManageStaffRoles: false,
+    canSeeOthersTickets: false,
+    canSeeOthersSafetyCases: false,
   });
 
   const staffAccess = useMemo<StaffAccess>(
@@ -147,6 +151,8 @@ const StaffWorkspace = () => {
         canModeratePlatform: result.permissions.canModeratePlatform,
         canManageTickets: result.permissions.canManageTickets,
         canManageStaffRoles: result.permissions.canManageStaffRoles,
+        canSeeOthersTickets: result.permissions.canSeeOthersTickets,
+        canSeeOthersSafetyCases: result.permissions.canSeeOthersSafetyCases,
       });
       setAccess('ok');
     })();
@@ -196,7 +202,8 @@ const StaffWorkspace = () => {
   }
 
   if (access === 'denied') {
-    return <Navigate to="/" replace />;
+    window.location.replace('/');
+    return <></>;
   }
 
   if (!activeSection || !staffSectionAllowed(activeSection, staffAccess)) {
@@ -204,11 +211,23 @@ const StaffWorkspace = () => {
   }
 
   return (
-    <StaffChromeProvider value={{ query, mode, actorUserId, actorRole: role }}>
+    <StaffChromeProvider
+      value={{
+        query,
+        mode,
+        actorUserId,
+        actorRole: role,
+        canSeeOthersTickets: permissions.canSeeOthersTickets,
+        canSeeOthersSafetyCases: permissions.canSeeOthersSafetyCases,
+      }}
+    >
       <Box
         sx={{
-          height: '100vh',
+          height: '100dvh',
           minHeight: 0,
+          width: '100%',
+          maxWidth: '100%',
+          overflowX: 'hidden',
           display: 'grid',
           gridTemplateRows: mode === 'phone' ? 'auto auto minmax(0, 1fr)' : '56px minmax(0, 1fr)',
           color: '#fff',
@@ -218,17 +237,19 @@ const StaffWorkspace = () => {
           sx={{
             display: 'flex',
             alignItems: 'center',
-            gap: 2,
-            px: 2,
+            gap: mode === 'phone' ? 1 : 2,
+            px: mode === 'phone' ? 1 : 2,
             borderBottom: '1px solid rgba(255,255,255,0.08)',
             background: 'rgba(12, 12, 24, 0.28)',
             backdropFilter: 'blur(16px)',
             minHeight: 56,
+            minWidth: 0,
+            maxWidth: '100%',
           }}
         >
           <Box
-            component={Link}
-            to="/"
+            component="a"
+            href="/"
             sx={{
               flexShrink: 0,
               color: '#cfc5ff',
@@ -240,7 +261,16 @@ const StaffWorkspace = () => {
           >
             На сайт
           </Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, width: iconNav ? 'auto' : 168, flexShrink: 0 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.25,
+              width: iconNav ? 'auto' : 168,
+              flexShrink: 0,
+              minWidth: 0,
+            }}
+          >
             <Box
               sx={{
                 width: 28,
@@ -269,6 +299,7 @@ const StaffWorkspace = () => {
             component="label"
             sx={{
               flex: 1,
+              minWidth: 0,
               height: 34,
               display: 'flex',
               alignItems: 'center',
@@ -308,6 +339,7 @@ const StaffWorkspace = () => {
               display: 'flex',
               gap: 0.75,
               overflowX: 'auto',
+              maxWidth: '100%',
               px: 1,
               py: 0.75,
               borderBottom: '1px solid rgba(255,255,255,0.08)',
@@ -341,8 +373,11 @@ const StaffWorkspace = () => {
         <Box
           sx={{
             minHeight: 0,
+            minWidth: 0,
+            maxWidth: '100%',
             display: 'grid',
-            gridTemplateColumns: mode === 'phone' ? '1fr' : iconNav ? '64px minmax(0, 1fr)' : '212px minmax(0, 1fr)',
+            gridTemplateColumns:
+              mode === 'phone' ? 'minmax(0, 1fr)' : iconNav ? '64px minmax(0, 1fr)' : '212px minmax(0, 1fr)',
           }}
         >
           {mode !== 'phone' && (

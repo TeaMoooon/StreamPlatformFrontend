@@ -6,7 +6,6 @@ const ROLE_LABELS: Record<string, { label: string; color: string; bg: string }> 
   Streamer: { label: 'Стример', color: '#ff6b6b', bg: 'rgba(255,59,59,0.15)' },
   Moderator: { label: 'MOD', color: '#6fff79', bg: 'rgba(111,255,121,0.12)' },
   Assistant: { label: 'ASST', color: '#8e7bff', bg: 'rgba(142,123,255,0.12)' },
-  Admin: { label: 'ADMIN', color: '#8e7bff', bg: 'rgba(142,123,255,0.15)' },
 };
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -153,7 +152,7 @@ export const canModerateMessage = (
   if (msg.isDeleted) return false;
   if (msg.userId === currentUserId) return false;
   if (streamerId && msg.userId === streamerId) return false;
-  if (msg.role === 'Streamer' || msg.role === 'Admin') return false;
+  if (msg.role === 'Streamer') return false;
   if (msg.role === 'Moderator' && !isStreamer) return false;
   return true;
 };
