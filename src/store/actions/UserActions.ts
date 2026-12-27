@@ -146,7 +146,7 @@ export const fetchUserByNickname = (nickname: string) => async (dispatch: AppDis
     });
     if (!response.ok) {
       if (response.status === 404) {
-        return dispatch(SelectUserError('NOT_FOUND'));
+        return dispatch(SelectUserError('CHANNEL_NOT_FOUND'));
       }
       const error = await response.json();
       console.error('Ошибка авторизации:', error.message || response.statusText);
@@ -154,7 +154,7 @@ export const fetchUserByNickname = (nickname: string) => async (dispatch: AppDis
     }
     const data = mapUserProfileFromApi(await response.json());
     if (!data || Object.keys(data).length === 0) {
-      return dispatch(SelectUserError('NOT_FOUND'));
+      return dispatch(SelectUserError('CHANNEL_NOT_FOUND'));
     }
 
     return dispatch(SelectUserFetchSuccess(data));

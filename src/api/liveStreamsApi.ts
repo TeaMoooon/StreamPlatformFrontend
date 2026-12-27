@@ -17,20 +17,37 @@ export const normalizeOnlineUser = (raw: Record<string, unknown>): IStreamOnline
   categoryName: (raw.categoryName ?? raw.CategoryName ?? null) as string | null,
 });
 
+const inflightLiveStreams = new Map<string, Promise<{ data: IStreamsData | null; error: string | null }>>();
+
 export const fetchLiveStreamsFromApi = async (
   page = 1,
   pageSize = 25,
   categoryId?: number | null,
   tag?: string | null
 ): Promise<{ data: IStreamsData | null; error: string | null }> => {
-  try {
-    const qs = new URLSearchParams({
-      page: String(page),
-      pageSize: String(pageSize),
-    });
-    if (categoryId && categoryId > 0) qs.set('categoryId', String(categoryId));
-    if (tag) qs.set('tag', tag);
+  const qs = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  if (categoryId && categoryId > 0) qs.set('categoryId', String(categoryId));
+  if (tag) qs.set('tag', tag);
+  const key = qs.toString();
+  const pending = inflightLiveStreams.get(key);
+  if (pending) return pending;
 
+  const request = fetchLiveStreamsFromApiUncached(page, pageSize, qs).finally(() => {
+    inflightLiveStreams.delete(key);
+  });
+  inflightLiveStreams.set(key, request);
+  return request;
+};
+
+const fetchLiveStreamsFromApiUncached = async (
+  page: number,
+  pageSize: number,
+  qs: URLSearchParams
+): Promise<{ data: IStreamsData | null; error: string | null }> => {
+  try {
     const response = await apiFetch(`${apiUrl('/api/users')}/online/streams?${qs}`);
 
     if (!response.ok) {

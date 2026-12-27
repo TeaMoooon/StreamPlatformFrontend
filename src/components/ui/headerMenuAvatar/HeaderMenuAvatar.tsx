@@ -14,7 +14,7 @@ import { logoutUser } from '../../../store/actions/UserActions';
 import { useAppSelector } from '../../../hooks/redux';
 // components
 import { StyledMenu } from '../../../layout/StyledLayout';
-import { ModalComponent } from '../../modal/ModalComponent';
+import { useAuthModal } from '../../../context/AuthModalContext';
 // mui
 import { Avatar, IconButton, MenuItem } from '@mui/material';
 import PersonIcon from '@mui/icons-material/Person';
@@ -30,8 +30,7 @@ export const HeaderMenuAvatar = () => {
   const resolvedAvatar = resolveMediaUrl(profile?.profileImage) || DEFAULT_AVATAR;
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const [openModal, setOpenModal] = useState(false);
-  const [authTab, setAuthTab] = useState(0);
+  const { openAuth } = useAuthModal();
   const [isStaff, setIsStaff] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
@@ -116,8 +115,7 @@ export const HeaderMenuAvatar = () => {
   };
 
   const handleOpenAuth = (tab: 0 | 1) => {
-    setAuthTab(tab);
-    setOpenModal(true);
+    openAuth(tab);
     handleClose();
   };
 
@@ -134,6 +132,7 @@ export const HeaderMenuAvatar = () => {
     <>
       <IconButton
         id="basic-button"
+        aria-label={isAuth ? 'Меню профиля' : 'Войти'}
         aria-controls={open ? 'basic-menu' : undefined}
         aria-haspopup="true"
         aria-expanded={open ? 'true' : undefined}
@@ -214,12 +213,6 @@ export const HeaderMenuAvatar = () => {
           </>
         )}
       </StyledMenu>
-      <ModalComponent
-        open={openModal}
-        setOpen={setOpenModal}
-        initialTab={authTab}
-        title="Войти или зарегистрироваться"
-      />
     </>
   );
 };

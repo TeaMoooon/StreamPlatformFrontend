@@ -51,7 +51,7 @@ export const TICKET_CATEGORY_LABELS: Record<string, string> = {
   account: 'Аккаунт',
   stream: 'Стрим / ключ',
   payments: 'Платежи',
-  abuse: 'Жалоба (legacy)',
+  abuse: 'Жалоба',
   other: 'Другое',
 };
 

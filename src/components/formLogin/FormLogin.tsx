@@ -115,7 +115,7 @@ export const FormLogin = ({
               endAdornment={
                 <InputAdornment position="end">
                   <StyledIconButton
-                    aria-label={showPassword ? 'hide the password' : 'display the password'}
+                    aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
                     onClick={handleClickShowPassword}
                     onMouseDown={handleMouseDownPassword}
                     onMouseUp={handleMouseUpPassword}
@@ -125,7 +125,7 @@ export const FormLogin = ({
                   </StyledIconButton>
                 </InputAdornment>
               }
-              label="Password"
+              label="Пароль"
             />
             {touched.password && errors.password && (
               <Box sx={{ color: 'var(--error)', fontSize: '12px', marginTop: '4px' }}>{errors.password}</Box>

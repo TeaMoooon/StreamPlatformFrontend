@@ -11,12 +11,17 @@ const formatErrorMessage = (error: unknown) => {
   return 'Что-то пошло не так';
 };
 
-export const ErrorBlock = ({ error, onRetry }: { error: unknown; onRetry: () => void }) => {
+export const ErrorBlock = ({ error, onRetry }: { error: unknown; onRetry?: () => void }) => {
+  const message = formatErrorMessage(error);
+  if (message === 'CHANNEL_NOT_FOUND' || message === 'NOT_FOUND') {
+    return null;
+  }
+
   const hasRetryValue = typeof onRetry === 'function';
   return (
     <Box sx={{ textAlign: 'center', padding: '20px' }}>
-      <StyledTitleH3>Что-то пошло не так: {formatErrorMessage(error)}</StyledTitleH3>
-      {hasRetryValue && <StyledFollowButton onClick={() => onRetry()}>Повторить</StyledFollowButton>}
+      <StyledTitleH3>Что-то пошло не так: {message}</StyledTitleH3>
+      {hasRetryValue && <StyledFollowButton onClick={onRetry}>Повторить</StyledFollowButton>}
     </Box>
   );
 };

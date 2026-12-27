@@ -15,7 +15,8 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { appLayout } from '../../layout/index';
 import { ContainerBox } from '../../components/StylesComponents';
-import { ModalComponent } from '../../components/modal/ModalComponent';
+import { useAuthModal } from '../../context/AuthModalContext';
+import { usePageMeta } from '../../hooks/usePageMeta';
 import { useAppSelector } from '../../hooks/redux';
 import { useHeaderModal } from '../../context/HeaderModalContext';
 import {
@@ -72,9 +73,9 @@ const focusGlow = '0 0 0 1px rgba(142,123,255,0.25)';
 export const SupportPage = appLayout(function SupportPage() {
   const { isAuth } = useAppSelector((state) => state.user);
   const { showAlert } = useHeaderModal();
+  const { openAuth } = useAuthModal();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [openModal, setOpenModal] = useState(false);
-  const [authTab, setAuthTab] = useState<0 | 1>(0);
+  usePageMeta('Поддержка', 'Вопросы по аккаунту, эфиру и работе Стримено.');
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [category, setCategory] = useState<TicketCategory>('other');
@@ -86,11 +87,6 @@ export const SupportPage = appLayout(function SupportPage() {
   const [focusMessageId, setFocusMessageId] = useState<number | null>(null);
   const [reply, setReply] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
-
-  const openAuth = (tab: 0 | 1) => {
-    setAuthTab(tab);
-    setOpenModal(true);
-  };
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -420,12 +416,6 @@ export const SupportPage = appLayout(function SupportPage() {
           )}
         </Box>
       </ContainerBox>
-      <ModalComponent
-        open={openModal}
-        setOpen={setOpenModal}
-        initialTab={authTab}
-        title="Войти или зарегистрироваться"
-      />
     </Box>
   );
 });

@@ -32,7 +32,8 @@ export const CookieNotice = () => {
         zIndex: 1200,
         boxSizing: 'border-box',
         display: 'flex',
-        alignItems: 'center',
+        flexDirection: { xs: 'column', sm: 'row' },
+        alignItems: { xs: 'stretch', sm: 'center' },
         justifyContent: 'space-between',
         gap: 2,
         px: { xs: 1.75, sm: 2.5 },
@@ -113,7 +114,7 @@ export const CookieNotice = () => {
               component="span"
               aria-hidden
               sx={{
-                display: 'inline-flex',
+                display: { xs: 'none', sm: 'inline-flex' },
                 alignItems: 'center',
                 flexShrink: 0,
                 gap: '5px',
@@ -123,8 +124,8 @@ export const CookieNotice = () => {
                 fontSize: 10,
                 fontWeight: 800,
                 letterSpacing: '0.5px',
-                px: { xs: '5px', sm: '7px' },
-                py: { xs: '5px', sm: '2px' },
+                px: '7px',
+                py: '2px',
                 borderRadius: '6px',
               }}
             >
@@ -144,9 +145,7 @@ export const CookieNotice = () => {
                   ...motionOff,
                 }}
               />
-              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                REC
-              </Box>
+              <Box component="span">REC</Box>
             </Box>
           </Box>
           <Box component="p" sx={{ m: 0, fontSize: 13, lineHeight: 1.4, color: '#9692b5' }}>
@@ -171,6 +170,7 @@ export const CookieNotice = () => {
         sx={{
           flexShrink: 0,
           minWidth: 0,
+          width: { xs: '100%', sm: 'auto' },
           px: '22px',
           py: '10px',
           color: '#fff',

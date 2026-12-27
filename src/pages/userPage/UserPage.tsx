@@ -10,6 +10,9 @@ import { UserBanner } from './components/userBanner/UserBanner';
 import { ContentWrapperSwitch } from '../../components/сontentWrapperSwitch/ContentWrapperSwitch';
 // hooks
 import { useUserPage } from '../../hooks/useUserPage';
+import { ChannelNotFound } from '../../components/channelNotFound/ChannelNotFound';
+import { usePageMeta } from '../../hooks/usePageMeta';
+import { BRAND_NAME } from '../../constants/brand';
 
 export const UserPage: FC = appLayout(() => {
   const { nickname: paramNickname } = useParams<{ nickname: string }>();
@@ -41,6 +44,11 @@ export const UserPage: FC = appLayout(() => {
   } = useUserPage(paramNickname);
 
   const isLive = Boolean(currentStream?.isLive && currentStream.hlsUrl);
+  const channelTitle = userData?.nickname ? `${userData.nickname} — ${BRAND_NAME}` : BRAND_NAME;
+  const channelDescription = userData?.nickname
+    ? `Канал ${userData.nickname} на ${BRAND_NAME}.`
+    : `Канал на ${BRAND_NAME}.`;
+  usePageMeta(channelTitle, channelDescription);
 
   return (
     <ContainerBox>
@@ -49,7 +57,8 @@ export const UserPage: FC = appLayout(() => {
         isError={isError}
         data={userData ? [userData] : []}
         onRetry={() => {}}
-        text={'Такого пользователя не существует'}
+        text={'Такого канала нет'}
+        notFound={<ChannelNotFound />}
       >
         {currentStream?.isLive && currentStream.hlsUrl && (
           <StreamPage

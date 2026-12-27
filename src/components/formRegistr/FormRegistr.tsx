@@ -155,7 +155,7 @@ export const FormAuth = ({
               endAdornment={
                 <InputAdornment position="end">
                   <StyledIconButton
-                    aria-label={showPassword ? 'hide the password' : 'display the password'}
+                    aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
                     onClick={handleClickShowPassword}
                     onMouseDown={handleMouseDownPassword}
                     onMouseUp={handleMouseUpPassword}
@@ -165,7 +165,7 @@ export const FormAuth = ({
                   </StyledIconButton>
                 </InputAdornment>
               }
-              label="Password"
+              label="Пароль"
             />
             {touched.password && errors.password && (
               <Box sx={{ color: 'var(--error)', fontSize: '12px', marginTop: '4px' }}>{errors.password}</Box>
@@ -185,7 +185,7 @@ export const FormAuth = ({
               endAdornment={
                 <InputAdornment position="end">
                   <StyledIconButton
-                    aria-label={showConfirmPassword ? 'hide the password' : 'display the password'}
+                    aria-label={showConfirmPassword ? 'Скрыть пароль' : 'Показать пароль'}
                     onClick={handleClickShowConfirmPassword}
                     onMouseDown={handleMouseDownPassword}
                     onMouseUp={handleMouseUpPassword}
@@ -195,7 +195,7 @@ export const FormAuth = ({
                   </StyledIconButton>
                 </InputAdornment>
               }
-              label="Confirm password"
+              label="Повторите пароль"
             />
             {touched.confirmPassword && errors.confirmPassword && (
               <Box sx={{ color: 'var(--error)', fontSize: '12px', marginTop: '4px' }}>{errors.confirmPassword}</Box>

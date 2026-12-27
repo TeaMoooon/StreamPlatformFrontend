@@ -546,7 +546,7 @@ export const SettingsSecuritySection = () => {
                   onChange={handleChange}
                   onBlur={handleBlur}
                   error={touched.newPassword && Boolean(errors.newPassword)}
-                  helperText={(touched.newPassword && errors.newPassword) || 'Минимум 6 символов, буква и цифра'}
+                  helperText={(touched.newPassword && errors.newPassword) || 'Минимум 8 символов, буква и цифра'}
                   sx={settingsFieldSx}
                 />
                 <TextField

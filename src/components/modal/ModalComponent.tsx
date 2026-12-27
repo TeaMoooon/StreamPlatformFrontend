@@ -45,7 +45,7 @@ export const ModalComponent = memo(
           },
         }}
       >
-        <StyleModalContent>
+        <StyleModalContent role="dialog" aria-modal="true" aria-labelledby="modal-modal-title">
           <StyleModalHeader>
             <StyledTitleModal id="modal-modal-title">{title}</StyledTitleModal>
             <IconButton

@@ -1,4 +1,5 @@
 import * as Yup from 'yup';
+import { isCommonPassword } from './commonPasswords';
 
 const emailRegex =
   /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
@@ -7,9 +8,10 @@ const usernameRegex = /^[a-zA-Zа-яА-Я0-9_.-]{6,}$/;
 // validate
 export const passwordSchema = Yup.string()
   .required('Введите пароль')
-  .min(6, 'Минимум 6 символов')
+  .min(8, 'Минимум 8 символов')
   .matches(/[A-Za-zА-Яа-я]/, 'Пароль должен содержать хотя бы одну букву')
-  .matches(/\d/, 'Пароль должен содержать хотя бы одну цифру');
+  .matches(/\d/, 'Пароль должен содержать хотя бы одну цифру')
+  .test('common-password', 'Этот пароль слишком простой', (value) => !value || !isCommonPassword(value));
 
 export const notEmptyStringSchema = Yup.string().required('Введите пароль');
 
@@ -70,16 +72,16 @@ export const validationChangeProfile = Yup.object({
   currentPassword: Yup.string()
     .nullable()
     .notRequired()
-    .test('password', 'Минимум 6 символов, должна быть хотя бы одна буква и цифра', (value) => {
+    .test('password', 'Минимум 8 символов, должна быть хотя бы одна буква и цифра', (value) => {
       if (!value) return true;
-      return value.length >= 6 && /[A-Za-zА-Яа-я]/.test(value) && /\d/.test(value);
+      return value.length >= 8 && /[A-Za-zА-Яа-я]/.test(value) && /\d/.test(value) && !isCommonPassword(value);
     }),
   newPassword: Yup.string()
     .nullable()
     .notRequired()
-    .test('password', 'Минимум 6 символов, должна быть хотя бы одна буква и цифра', (value) => {
+    .test('password', 'Минимум 8 символов, должна быть хотя бы одна буква и цифра', (value) => {
       if (!value) return true;
-      return value.length >= 6 && /[A-Za-zА-Яа-я]/.test(value) && /\d/.test(value);
+      return value.length >= 8 && /[A-Za-zА-Яа-я]/.test(value) && /\d/.test(value) && !isCommonPassword(value);
     }),
   profileDescription: Yup.string().max(500, 'Описание не может быть больше 500 символов').nullable().notRequired(),
   profileImage: fileImage,

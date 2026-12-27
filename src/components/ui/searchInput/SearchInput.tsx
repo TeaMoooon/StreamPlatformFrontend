@@ -190,6 +190,7 @@ export const SearchInput = ({ width, height }: Props) => {
           placeholder="Поиск"
           fullWidth
           size="small"
+          inputProps={{ 'aria-label': 'Поиск каналов' }}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">

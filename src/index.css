@@ -48,28 +48,48 @@
   }
 }
 
+@media (min-width: 1920px) {
+  html {
+    font-size: 18px;
+  }
+
+  :root {
+    --layout-padding-x: 32px;
+  }
+}
+
+@media (min-width: 2560px) {
+  html {
+    font-size: 20px;
+  }
+}
+
 @font-face {
   font-family: 'Inter';
-  src: url('./fonts/Inter/Inter_18pt-Regular.ttf');
+  src: url('./fonts/Inter/Inter_18pt-Regular.woff2') format('woff2');
   font-weight: 400;
+  font-display: swap;
 }
 
 @font-face {
   font-family: 'Inter';
-  src: url('./fonts/Inter/Inter_18pt-Black.ttf');
-  font-weight: 600;
-}
-
-@font-face {
-  font-family: 'Inter';
-  src: url('./fonts/Inter/Inter_18pt-Medium.ttf');
+  src: url('./fonts/Inter/Inter_18pt-Medium.woff2') format('woff2');
   font-weight: 500;
+  font-display: swap;
 }
 
 @font-face {
   font-family: 'Inter';
-  src: url('./fonts/Inter/Inter_18pt-Bold.ttf');
-  font-weight: bold;
+  src: url('./fonts/Inter/Inter_18pt-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('./fonts/Inter/Inter_18pt-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
 }
 
 * {

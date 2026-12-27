@@ -23,7 +23,11 @@ export const Header = () => {
   return (
     <StyleHeader>
       <StyleHeaderContainer>
-        <Button onClick={() => setOpen(!open)} sx={{ display: isMobile ? 'flex' : 'none' }}>
+        <Button
+          onClick={() => setOpen(!open)}
+          aria-label="Открыть меню"
+          sx={{ display: isMobile ? 'flex' : 'none', minWidth: 40, px: 0.5 }}
+        >
           <MenuIcon sx={{ color: 'var(--white)' }}></MenuIcon>
         </Button>
         <Box
@@ -36,7 +40,7 @@ export const Header = () => {
             gap: isMobile ? 0.5 : 2,
           }}
         >
-          {isMobile ? null : <Logo />}
+          <Logo compact={isMobile} />
 
           <StyleHeaderBlock>
             <Box

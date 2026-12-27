@@ -6,12 +6,14 @@ import { useAppSelector } from '../hooks/redux';
 import { IStreamOnline, ISubscriber } from '../types/share';
 import { SIDEBAR_LIVE_FETCH_PAGE_SIZE } from '../components/sidebar/sidebar.constants';
 import { hasAuthSession } from '../api/authSession';
+import { useDocumentVisible } from '../hooks/useDocumentVisible';
 
-const SIDEBAR_POLL_MS = 15_000;
+const SIDEBAR_POLL_MS = 30_000;
 const SUBS_POLL_MS = 60_000;
 
 type SidebarPanelContextType = {
   streams: IStreamOnline[];
+  streamsTotal: number;
   streamsLoading: boolean;
   streamsError: boolean;
   subscribers: ISubscriber[];
@@ -26,10 +28,12 @@ const SidebarPanelContext = createContext<SidebarPanelContextType | undefined>(u
 export const SidebarPanelProvider = ({ children }: { children: ReactNode }) => {
   const { pathname } = useLocation();
   const onStaffDesk = pathname === '/staff' || pathname.startsWith('/staff/');
+  const documentVisible = useDocumentVisible();
   const { isAuth, data: profile } = useAppSelector((state) => state.user);
   const hasSession = Boolean(isAuth || profile?.id || hasAuthSession());
 
   const [streams, setStreams] = useState<IStreamOnline[]>([]);
+  const [streamsTotal, setStreamsTotal] = useState(0);
   const [streamsLoading, setStreamsLoading] = useState(true);
   const [streamsError, setStreamsError] = useState(false);
   const [subscribers, setSubscribers] = useState<ISubscriber[]>([]);
@@ -49,9 +53,11 @@ export const SidebarPanelProvider = ({ children }: { children: ReactNode }) => {
       if (!silent || !streamsLoadedRef.current) {
         setStreamsError(true);
         setStreams([]);
+        setStreamsTotal(0);
       }
     } else {
       setStreams(data.streams);
+      setStreamsTotal(data.totalStreams);
       setStreamsError(false);
       streamsLoadedRef.current = true;
     }
@@ -96,11 +102,12 @@ export const SidebarPanelProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (onStaffDesk) return;
     void refreshStreams(false);
+    if (!documentVisible) return;
     const timer = window.setInterval(() => {
       void refreshStreams(true);
     }, SIDEBAR_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [refreshStreams, onStaffDesk]);
+  }, [refreshStreams, onStaffDesk, documentVisible]);
 
   useEffect(() => {
     if (!hasSession || onStaffDesk) {
@@ -114,12 +121,13 @@ export const SidebarPanelProvider = ({ children }: { children: ReactNode }) => {
     }
 
     void refreshSubscriptions(false);
+    if (!documentVisible) return;
     const timer = window.setInterval(() => {
       void refreshSubscriptions(true);
     }, SUBS_POLL_MS);
 
     return () => window.clearInterval(timer);
-  }, [hasSession, profile?.id, refreshSubscriptions, onStaffDesk]);
+  }, [hasSession, profile?.id, refreshSubscriptions, onStaffDesk, documentVisible]);
 
   const onStaffDeskRef = useRef(onStaffDesk);
   onStaffDeskRef.current = onStaffDesk;
@@ -137,6 +145,7 @@ export const SidebarPanelProvider = ({ children }: { children: ReactNode }) => {
   const value = useMemo(
     () => ({
       streams,
+      streamsTotal,
       streamsLoading,
       streamsError,
       subscribers,
@@ -145,7 +154,17 @@ export const SidebarPanelProvider = ({ children }: { children: ReactNode }) => {
       hasSession,
       refreshPanelData,
     }),
-    [streams, streamsLoading, streamsError, subscribers, subsLoading, subsError, hasSession, refreshPanelData]
+    [
+      streams,
+      streamsTotal,
+      streamsLoading,
+      streamsError,
+      subscribers,
+      subsLoading,
+      subsError,
+      hasSession,
+      refreshPanelData,
+    ]
   );
 
   return <SidebarPanelContext.Provider value={value}>{children}</SidebarPanelContext.Provider>;

@@ -25,6 +25,23 @@ jest.mock('../../../hooks/redux', () => ({
   useAppSelector: jest.fn(),
 }));
 
+jest.mock('../../../context/SidebarPanelContext', () => ({
+  useSidebarPanel: () => ({
+    streams: [],
+    streamsTotal: 0,
+    streamsLoading: false,
+    streamsError: false,
+  }),
+}));
+
+jest.mock('../../../hooks/useDocumentVisible', () => ({
+  useDocumentVisible: () => true,
+}));
+
+jest.mock('../../../hooks/usePageMeta', () => ({
+  usePageMeta: jest.fn(),
+}));
+
 jest.mock('../../../store/actions/StreamsActions', () => ({
   fetchUserOnlineStreams: jest.fn(),
 }));
@@ -79,8 +96,7 @@ describe('MainPage', () => {
     render(<MainPage />);
 
     expect(screen.getByTestId('empty')).toHaveTextContent('Пока нет Live стримов');
-    expect(fetchUserOnlineStreams).toHaveBeenCalledWith(1, 25, { categoryId: null, tag: null });
-    expect(dispatchMock).toHaveBeenCalledWith({ type: 'FETCH_STREAMS' });
+    expect(fetchUserOnlineStreams).not.toHaveBeenCalled();
   });
 
   test('renders category header and list for category-filtered streams', () => {

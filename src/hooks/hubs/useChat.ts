@@ -504,7 +504,7 @@ export const useChat = (hub: signalR.HubConnection | null, streamNickname?: stri
         const message = error instanceof Error ? error.message : String(error);
         setChatError(
           message.includes('SetChatSlowMode') || message.includes('not found')
-            ? 'Slow mode недоступен — перезапустите backend'
+            ? 'Медленный режим сейчас недоступен. Обновите страницу и попробуйте снова.'
             : mapChatError('ChatSlowModeFailed')
         );
         console.error(error);

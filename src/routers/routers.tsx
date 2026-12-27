@@ -1,6 +1,7 @@
 import { lazy } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { useAppSelector } from '../hooks/redux';
+import { GuestAuthGate } from '../pages/guestAuth/GuestAuthGate';
 
 const MainPage = lazy(() =>
   import('../pages/mainPage/MainPage').then(({ MainPage }) => ({
@@ -63,7 +64,7 @@ const staffRouters =
 export const PrivateRoute = () => {
   const { isAuth } = useAppSelector((state) => state.user);
 
-  return isAuth ? <Outlet /> : <Navigate to="/" replace />;
+  return isAuth ? <Outlet /> : <GuestAuthGate />;
 };
 
 export const routers = [
