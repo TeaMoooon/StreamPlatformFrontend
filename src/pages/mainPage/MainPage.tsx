@@ -87,7 +87,7 @@ export const MainPage: FC = appLayout((): JSX.Element => {
             border: 0,
           }}
         >
-          Прямые эфиры на Стримено
+          Прямые эфиры на Strimeno
         </Typography>
         {activeCategoryId && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5, flexWrap: 'wrap' }}>

@@ -4,10 +4,11 @@ import { styled } from '@mui/system';
 export { StyledMenu } from './StyledMenu';
 
 export const StyleHeader = styled(Box)(() => ({
-  minHeight: '65px',
+  minHeight: '76px',
   width: '100%',
   zIndex: '1000',
   backgroundColor: 'transparent',
+  overflow: 'visible',
 }));
 
 export const StyleHeaderContainer = styled(Box)(() => ({

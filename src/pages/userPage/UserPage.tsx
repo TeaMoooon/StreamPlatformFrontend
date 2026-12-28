@@ -44,11 +44,19 @@ export const UserPage: FC = appLayout(() => {
   } = useUserPage(paramNickname);
 
   const isLive = Boolean(currentStream?.isLive && currentStream.hlsUrl);
-  const channelTitle = userData?.nickname ? `${userData.nickname} — ${BRAND_NAME}` : BRAND_NAME;
-  const channelDescription = userData?.nickname
-    ? `Канал ${userData.nickname} на ${BRAND_NAME}.`
-    : `Канал на ${BRAND_NAME}.`;
-  usePageMeta(channelTitle, channelDescription);
+  const liveName = isLive ? currentStream?.streamName?.trim() : '';
+  const profileText = userData?.profileDescription?.trim();
+  const channelTitle =
+    liveName && userData?.nickname
+      ? `${liveName} — ${userData.nickname} — ${BRAND_NAME}`
+      : userData?.nickname
+        ? `${userData.nickname} — ${BRAND_NAME}`
+        : BRAND_NAME;
+  const channelDescription =
+    profileText ||
+    (liveName && userData?.nickname ? `${userData.nickname} в эфире: ${liveName}` : '') ||
+    (userData?.nickname ? `Канал ${userData.nickname} на ${BRAND_NAME}.` : `Канал на ${BRAND_NAME}.`);
+  usePageMeta(channelTitle, channelDescription, { image: userData?.profileImage });
 
   return (
     <ContainerBox>

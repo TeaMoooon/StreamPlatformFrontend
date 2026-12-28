@@ -5,7 +5,7 @@ import { usePageMeta } from '../../hooks/usePageMeta';
 
 export const GuestAuthGate = appLayout(() => {
   const { openAuth } = useAuthModal();
-  usePageMeta('Вход', 'Войдите, чтобы открыть эту страницу.');
+  usePageMeta('Вход', 'Войдите, чтобы открыть эту страницу.', { noIndex: true });
 
   return (
     <Box

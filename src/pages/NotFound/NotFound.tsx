@@ -3,7 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { usePageMeta } from '../../hooks/usePageMeta';
 
 export const NotFound = () => {
-  usePageMeta('Страница не найдена', 'Такой страницы на Стримено нет.');
+  usePageMeta('Страница не найдена', 'Такой страницы на Strimeno нет.', { noIndex: true });
 
   return (
     <Box sx={{ textAlign: 'center', padding: '48px 16px', display: 'flex', flexDirection: 'column', gap: 2 }}>

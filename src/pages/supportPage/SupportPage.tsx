@@ -75,7 +75,7 @@ export const SupportPage = appLayout(function SupportPage() {
   const { showAlert } = useHeaderModal();
   const { openAuth } = useAuthModal();
   const [searchParams, setSearchParams] = useSearchParams();
-  usePageMeta('Поддержка', 'Вопросы по аккаунту, эфиру и работе Стримено.');
+  usePageMeta('Поддержка', 'Вопросы по аккаунту, эфиру и работе Strimeno.');
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [category, setCategory] = useState<TicketCategory>('other');

@@ -15,6 +15,7 @@ export const DrawerContainerHeader = styled(Box)(() => ({
   justifyContent: 'space-between',
   marginBottom: 8,
   paddingLeft: 4,
+  overflow: 'visible',
 }));
 
 export const DrawerSectionTitle = styled(Typography)(() => ({
@@ -58,6 +59,8 @@ export const StyledDrawer = styled(Drawer)(() => ({
     width: 280,
     minWidth: 280,
     padding: '20px 14px',
+    overflowX: 'hidden',
+    overflowY: 'auto',
     background: 'rgba(12,10,28,0.96)',
     backdropFilter: 'blur(20px)',
     borderRight: '1px solid rgba(255,255,255,0.08)',

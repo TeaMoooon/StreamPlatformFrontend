@@ -5,7 +5,7 @@ import { usePageMeta } from '../../hooks/usePageMeta';
 
 export const ChannelNotFound = () => {
   const navigate = useNavigate();
-  usePageMeta('Такого канала нет', 'Канал с таким адресом не найден.');
+  usePageMeta('Такого канала нет', 'Канал с таким адресом не найден.', { noIndex: true });
 
   return (
     <Box sx={{ textAlign: 'center', padding: '32px 16px', display: 'flex', flexDirection: 'column', gap: 2 }}>
