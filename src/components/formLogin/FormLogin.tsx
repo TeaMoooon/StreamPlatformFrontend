@@ -55,7 +55,7 @@ export const FormLogin = ({
     }
 
     setErrorMessage('');
-    const result = await loginUser({ loginOrEmail: values.loginOrEmail, password: values.password });
+    const result = await loginUser({ loginOrEmail: values.loginOrEmail.trim(), password: values.password });
     if (result.ok) {
       cooldownUntilRef.current = 0;
       const profileResult = await dispatch(userProfile());

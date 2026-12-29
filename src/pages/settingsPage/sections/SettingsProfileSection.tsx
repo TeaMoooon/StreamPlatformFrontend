@@ -5,6 +5,7 @@ import { AppDispatch } from '../../../store/store';
 import { checkExistEmail, checkExistNickname } from '../../../store/actions/UserActions';
 import { changeProfileData } from '../../../store/actions/SettingsActions';
 import { validationChangeProfile } from '../../../validation/validation';
+import { normalizeNickname, TAKEN_NICKNAME_MESSAGE } from '../../../validation/nicknameRules';
 import { useAppSelector } from '../../../hooks/redux';
 import { useSettingsNotice } from '../context/SettingsNoticeContext';
 import { IProfileChange } from '../../../types/share';
@@ -54,13 +55,14 @@ export const SettingsProfileSection = () => {
 
     setSubmitting(true);
     const formData = new FormData();
+    const nickname = normalizeNickname(values.nickname);
 
     try {
-      if (values.nickname) {
-        const nicknameResult = await checkExistNickname(values.nickname);
+      if (nickname) {
+        const nicknameResult = await checkExistNickname(nickname);
         if (!nicknameResult.success) throw new Error(nicknameResult.message);
-        if (nicknameResult.data?.exists && values.nickname !== userData?.nickname) {
-          setFieldError('nickname', 'Данный ник уже используется');
+        if (nicknameResult.data?.exists && nickname !== userData?.nickname) {
+          setFieldError('nickname', TAKEN_NICKNAME_MESSAGE);
           return;
         }
       }
@@ -74,7 +76,7 @@ export const SettingsProfileSection = () => {
         }
       }
 
-      if (values.nickname) formData.append('Nickname', values.nickname);
+      if (nickname) formData.append('Nickname', nickname);
       if (values.email) formData.append('Email', values.email);
       if (values.profileDescription) formData.append('ProfileDescription', values.profileDescription);
       if (values.profileImage) formData.append('ProfileImage', values.profileImage);
@@ -94,8 +96,8 @@ export const SettingsProfileSection = () => {
           socialLinks: filteredSocialLinks,
         },
       });
-    } catch {
-      showNotice('Не удалось обновить профиль', 'error');
+    } catch (error: any) {
+      showNotice(error?.message || 'Не удалось обновить профиль', 'error');
     } finally {
       setSubmitting(false);
     }

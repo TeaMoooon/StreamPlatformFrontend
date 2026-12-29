@@ -186,5 +186,7 @@ export const checkExistEmail = async (email: string) => {
 };
 
 export const checkExistNickname = async (nickname: string) => {
-  return handleApiRequest<{ exists: boolean }>(`${apiUrl('/api/users')}/exists/nickname/${nickname}`);
+  return handleApiRequest<{ exists: boolean }>(
+    `${apiUrl('/api/users')}/exists/nickname/${encodeURIComponent(nickname)}`
+  );
 };

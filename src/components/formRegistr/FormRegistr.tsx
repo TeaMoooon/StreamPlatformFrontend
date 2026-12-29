@@ -12,7 +12,8 @@ import {
 import { AppDispatch } from '../../store/store';
 // formik
 import { Formik, Form } from 'formik';
-import { validationRegist } from '../../validation/validation';
+import { PASSWORD_HINT, validationRegist } from '../../validation/validation';
+import { normalizeNickname, TAKEN_NICKNAME_MESSAGE } from '../../validation/nicknameRules';
 // mui
 import { Box, Checkbox, FormControl, FormControlLabel, InputAdornment } from '@mui/material';
 import Visibility from '@mui/icons-material/Visibility';
@@ -58,12 +59,13 @@ export const FormAuth = ({
     setSubmitting(true);
     if (!values.email || !values.username) return;
 
+    const nickname = normalizeNickname(values.username);
     try {
       // проверка никнейма
-      const nicknameResult = await checkExistNickname(values.username);
+      const nicknameResult = await checkExistNickname(nickname);
       if (!nicknameResult.success) throw new Error(nicknameResult.message);
       if (nicknameResult.data?.exists) {
-        setFieldError('username', 'Данный ник уже используется');
+        setFieldError('username', TAKEN_NICKNAME_MESSAGE);
         return;
       }
 
@@ -76,7 +78,7 @@ export const FormAuth = ({
       }
 
       // регистрация
-      const registrationResult = await registrationUser(values.username, values.email!, values.password);
+      const registrationResult = await registrationUser(nickname, values.email!, values.password);
       if (!registrationResult.success) {
         throw new Error(registrationResult.message);
       }
@@ -96,7 +98,7 @@ export const FormAuth = ({
       const userData = action?.payload;
       setMessage(null);
       handleClose();
-      navigate(`/${userData?.nickname || values.username}`);
+      navigate(`/${userData?.nickname || nickname}`);
       resetForm();
     } catch (error: any) {
       showAlert(error?.message || 'Произошла ошибка при регистрации.', 'error');
@@ -167,8 +169,10 @@ export const FormAuth = ({
               }
               label="Пароль"
             />
-            {touched.password && errors.password && (
+            {touched.password && errors.password ? (
               <Box sx={{ color: 'var(--error)', fontSize: '12px', marginTop: '4px' }}>{errors.password}</Box>
+            ) : (
+              <Box sx={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px', marginTop: '4px' }}>{PASSWORD_HINT}</Box>
             )}
           </FormControl>
           <FormControl variant="outlined" sx={{ width: '100%' }}>

@@ -43,7 +43,7 @@ import {
 } from '../../../store/actions/SettingsActions';
 import { useAppSelector } from '../../../hooks/redux';
 import { useSettingsNotice } from '../context/SettingsNoticeContext';
-import { email as emailSchema, passwordSchema } from '../../../validation/validation';
+import { email as emailSchema, PASSWORD_HINT, passwordSchema } from '../../../validation/validation';
 import {
   settingsFieldSx,
   settingsOutlinedButtonSx,
@@ -546,7 +546,7 @@ export const SettingsSecuritySection = () => {
                   onChange={handleChange}
                   onBlur={handleBlur}
                   error={touched.newPassword && Boolean(errors.newPassword)}
-                  helperText={(touched.newPassword && errors.newPassword) || 'Минимум 8 символов, буква и цифра'}
+                  helperText={(touched.newPassword && errors.newPassword) || PASSWORD_HINT}
                   sx={settingsFieldSx}
                 />
                 <TextField
